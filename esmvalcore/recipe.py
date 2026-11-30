@@ -11,21 +11,24 @@ For example, to find the problems in a recipe:
 >>> from esmvalcore.recipe import validate_recipe
 >>> text = '''
 ... documentation:
-...   title: Example
-...   description: Example recipe.
+...   title: Near-surface air temperature
+...   description: Plot near-surface air temperature on a 1x1 degree grid.
 ...   authors: [andela_bouwe]
+... preprocessors:
+...   regrid_to_1x1:
+...     regrid:
+...       target_grid: 1x1
+...       scheme: linear
 ... diagnostics:
-...   example:
+...   air_temperature:
 ...     variables:
 ...       tas:
-...         preprocessor: pp
+...         preprocessor: regird_to_1x1
 ...     scripts: null
-... preprocessors:
-...   p: {}
 ... '''
 >>> for issue in validate_recipe(text):
 ...     print(issue)
-diagnostics > example > variables > tas > preprocessor: unknown value 'pp'. Not defined in the `preprocessors` section. Did you mean 'p'?
+diagnostics > air_temperature > variables > tas > preprocessor: unknown value 'regird_to_1x1'. Not defined in the `preprocessors` section. Did you mean 'regrid_to_1x1'?
 """
 
 from esmvalcore._recipe.json_schema import generate_recipe_schema

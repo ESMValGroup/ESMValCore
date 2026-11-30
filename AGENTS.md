@@ -113,6 +113,8 @@ Useful pytest options:
 - Use inclusive language in documentation, docstrings, and comments. For
   example, write "refer to" instead of "see" and "allowlist" instead of
   "whitelist".
+- Use descriptive names in examples, for example `regrid_to_1x1` instead of
+  `pp` for a preprocessor, because recipe authors copy them.
 - Public Python API only appears in the documentation if it is listed in
   `doc/api/`.
 - For functions that compute scientific results, add comments with references
