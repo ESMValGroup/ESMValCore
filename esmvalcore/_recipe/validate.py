@@ -235,6 +235,23 @@ def _list(data: object, key: str) -> list:
 
 
 _Path = tuple[str | int, ...]
+"""The keys and list indices that lead to an item in a recipe.
+
+For example, in this recipe::
+
+    datasets:
+      - dataset: CanESM5
+    diagnostics:
+      air_temperature:
+        variables:
+          tas:
+            preprocessor: regrid_to_1x1
+
+the path of the first dataset is ``("datasets", 0)`` and the path of the
+preprocessor of the ``tas`` variable group is
+``("diagnostics", "air_temperature", "variables", "tas", "preprocessor")``.
+The path of the recipe itself is ``()``.
+"""
 
 
 class _Dataset(typing.NamedTuple):
