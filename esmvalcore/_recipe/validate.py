@@ -270,7 +270,12 @@ class _Group(typing.NamedTuple):
     location: _Location
     variable: dict
     datasets: list[_Dataset]
-    """Datasets in the `datasets` section belong to every variable group."""
+    """Datasets used by the variable group.
+
+    These are the datasets in the ``datasets`` section, which every variable
+    group uses, followed by the ``additional_datasets`` of the diagnostic and
+    of the variable group.
+    """
 
 
 def _variable_groups(recipe: object) -> collections.abc.Iterator[_Group]:
@@ -305,10 +310,7 @@ def _variable_groups(recipe: object) -> collections.abc.Iterator[_Group]:
 
 
 def _find_unknown_preprocessors(recipe: object) -> list[RecipeIssue]:
-    """Find datasets that use a preprocessor that is not defined.
-
-    Datasets can override the preprocessor of their variable group.
-    """
+    """Find datasets that use a preprocessor that is not defined."""
     preprocessors = {"default", *map(str, _mapping(recipe, "preprocessors"))}
     names: list[tuple[_Location, object]] = []
     for group in _variable_groups(recipe):
