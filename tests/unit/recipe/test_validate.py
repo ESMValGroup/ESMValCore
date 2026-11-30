@@ -34,7 +34,7 @@ def test_validate_recipe_valid() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "value", "message"),
+    ("location", "value", "message"),
     [
         (
             ["documentation", "title"],
@@ -105,15 +105,15 @@ def test_validate_recipe_valid() -> None:
     ],
 )
 def test_validate_recipe_invalid(
-    path: list[str | int],
+    location: list[str | int],
     value: object,
     message: str,
 ) -> None:
     recipe = yaml.safe_load(RECIPE)
     parent = recipe
-    for key in path[:-1]:
+    for key in location[:-1]:
         parent = parent[key]
-    parent[path[-1]] = value
+    parent[location[-1]] = value
     assert [str(i) for i in _issues(recipe)] == [message]
 
 
@@ -175,14 +175,14 @@ def test_describe_other() -> None:
 def test_validate_recipe_from_invalid_text() -> None:
     issues = validate_recipe("documentation:\n  title: [\n")
     assert len(issues) == 1
-    assert issues[0].path == ()
+    assert issues[0].location == ()
     assert issues[0].line == 3
     assert issues[0].message.startswith("invalid YAML: ")
 
 
 def test_validate_recipe_from_unreadable_text() -> None:
     (issue,) = validate_recipe("documentation: \x07\n")
-    assert issue.path == ()
+    assert issue.location == ()
     assert issue.line is None
     assert issue.message.startswith(
         "invalid YAML: unacceptable character #x0007",
@@ -213,7 +213,7 @@ def test_validate_recipe_unknown_preprocessor() -> None:
 
 
 @pytest.mark.parametrize(
-    ("path", "value"),
+    ("location", "value"),
     [
         (("datasets", 0), "p"),
         (("datasets", 1), None),
@@ -231,12 +231,12 @@ def test_validate_recipe_unknown_preprocessor() -> None:
     ],
 )
 def test_validate_recipe_unknown_dataset_preprocessor(
-    path: tuple[str | int, ...],
+    location: tuple[str | int, ...],
     value: str | None,
 ) -> None:
     recipe = yaml.safe_load(RECIPE)
     node: Any = recipe
-    for key in path:
+    for key in location:
         node = node[key]
     node["preprocessor"] = value
     suggestion = " Did you mean 'pp'?" if value == "p" else ""
@@ -244,7 +244,7 @@ def test_validate_recipe_unknown_dataset_preprocessor(
     # the problem is only reported once.
     assert _issues(recipe) == [
         RecipeIssue(
-            (*path, "preprocessor"),
+            (*location, "preprocessor"),
             f"unknown value {value!r}. Not defined in the `preprocessors` "
             f"section.{suggestion}",
         ),

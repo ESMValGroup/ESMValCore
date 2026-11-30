@@ -42,8 +42,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _location(path: Iterable[str | int]) -> str:
-    return " > ".join(str(p) for p in path) or "recipe"
+def _format_location(location: Iterable[str | int]) -> str:
+    return " > ".join(str(p) for p in location) or "recipe"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -52,8 +52,9 @@ class RecipeIssue:
 
     Parameters
     ----------
-    path:
-        Keys and list indices that lead to the problem in the recipe.
+    location:
+        Keys and list indices that lead to the problem in the recipe, for
+        example ``("datasets", 0, "tier")``.
     message:
         Description of the problem.
     line:
@@ -64,14 +65,14 @@ class RecipeIssue:
         Errors prevent the recipe from running, warnings do not.
     """
 
-    path: tuple[str | int, ...]
+    location: tuple[str | int, ...]
     message: str
     line: int | None = None
     column: int | None = None
     severity: Literal["error", "warning"] = "error"
 
     def __str__(self) -> str:
-        text = f"{_location(self.path)}: {self.message}"
+        text = f"{_format_location(self.location)}: {self.message}"
         if self.line is not None:
             text = f"line {self.line}: {text}"
         return text
@@ -147,11 +148,11 @@ def _suggest(name: object, choices: collections.abc.Iterable[object]) -> str:
 def _describe_missing_keys(
     error: jsonschema.ValidationError,
 ) -> list[RecipeIssue]:
-    path = tuple(error.absolute_path)
+    location = tuple(error.absolute_path)
     missing = [k for k in error.validator_value if k not in error.instance]
     what = "keys" if len(missing) > 1 else "key"
     names = ", ".join(repr(k) for k in missing)
-    return [RecipeIssue(path, f"missing required {what} {names}.")]
+    return [RecipeIssue(location, f"missing required {what} {names}.")]
 
 
 def _describe_wrong_type(
@@ -234,7 +235,7 @@ def _list(data: object, key: str) -> list:
     return value if isinstance(value, list) else []
 
 
-_Path = tuple[str | int, ...]
+_Location = tuple[str | int, ...]
 """The keys and list indices that lead to an item in a recipe.
 
 For example, in this recipe::
@@ -247,18 +248,18 @@ For example, in this recipe::
           tas:
             preprocessor: regrid_to_1x1
 
-the path of the first dataset is ``("datasets", 0)`` and the path of the
-preprocessor of the ``tas`` variable group is
+the location of the first dataset is ``("datasets", 0)`` and the location of
+the preprocessor of the ``tas`` variable group is
 ``("diagnostics", "air_temperature", "variables", "tas", "preprocessor")``.
-The path of the recipe itself is ``()``.
+The location of the recipe itself is ``()``.
 """
 
 
 class _Dataset(typing.NamedTuple):
     """A dataset of a variable group."""
 
-    path: _Path
-    """Path of the dataset in the recipe."""
+    location: _Location
+    """Location of the dataset in the recipe."""
     entry: dict
     """The dataset as defined in the recipe."""
 
@@ -266,7 +267,7 @@ class _Dataset(typing.NamedTuple):
 class _Group(typing.NamedTuple):
     """A variable group with the datasets that it uses."""
 
-    path: _Path
+    location: _Location
     variable: dict
     datasets: list[_Dataset]
     """Datasets in the `datasets` section belong to every variable group."""
@@ -279,25 +280,25 @@ def _variable_groups(recipe: object) -> collections.abc.Iterator[_Group]:
         for i, entry in enumerate(_list(recipe, "datasets"))
     ]
     for diagnostic_name, diagnostic in _mapping(recipe, "diagnostics").items():
-        path: _Path = ("diagnostics", diagnostic_name)
+        location: _Location = ("diagnostics", diagnostic_name)
         diagnostic_datasets = datasets + [
-            ((*path, "additional_datasets", i), entry)
+            ((*location, "additional_datasets", i), entry)
             for i, entry in enumerate(_list(diagnostic, "additional_datasets"))
         ]
         for name, variable in _mapping(diagnostic, "variables").items():
-            group_path = (*path, "variables", name)
+            group_location = (*location, "variables", name)
             group_datasets = diagnostic_datasets + [
-                ((*group_path, "additional_datasets", i), entry)
+                ((*group_location, "additional_datasets", i), entry)
                 for i, entry in enumerate(
                     _list(variable, "additional_datasets"),
                 )
             ]
             yield _Group(
-                group_path,
+                group_location,
                 variable if isinstance(variable, dict) else {},
                 [
-                    _Dataset(dataset_path, entry)
-                    for dataset_path, entry in group_datasets
+                    _Dataset(dataset_location, entry)
+                    for dataset_location, entry in group_datasets
                     if isinstance(entry, dict)
                 ],
             )
@@ -309,25 +310,25 @@ def _find_unknown_preprocessors(recipe: object) -> list[RecipeIssue]:
     Datasets can override the preprocessor of their variable group.
     """
     preprocessors = {"default", *map(str, _mapping(recipe, "preprocessors"))}
-    names: list[tuple[_Path, object]] = []
+    names: list[tuple[_Location, object]] = []
     for group in _variable_groups(recipe):
         # The schema reports preprocessors of variable groups that are not a
         # string.
         name = group.variable.get("preprocessor")
         if isinstance(name, str):
-            names.append(((*group.path, "preprocessor"), name))
+            names.append(((*group.location, "preprocessor"), name))
         names.extend(
-            ((*d.path, "preprocessor"), d.entry["preprocessor"])
+            ((*d.location, "preprocessor"), d.entry["preprocessor"])
             for d in group.datasets
             if "preprocessor" in d.entry
         )
     return [
         RecipeIssue(
-            path,
+            location,
             f"unknown value {name!r}. Not defined in the `preprocessors` "
             "section." + _suggest(str(name), preprocessors),
         )
-        for path, name in names
+        for location, name in names
         # The preprocessor is converted to a string when running the recipe.
         if str(name) not in preprocessors
     ]
