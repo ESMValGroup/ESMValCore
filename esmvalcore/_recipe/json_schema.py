@@ -52,7 +52,6 @@ def _facets_schema() -> JSONSchema:
             "exp": _string_or_list(),
             "ensemble": _string_or_list(),
             "realm": {"type": "string"},
-            "shift": {"type": "string"},
             "start_year": year,
             "end_year": year,
             "tier": {"type": "integer", "minimum": 1, "maximum": 3},
@@ -75,7 +74,6 @@ def _variable_schema() -> JSONSchema:
             "preprocessor": {"type": "string"},
             "reference_dataset": {"type": "string"},
             "alternative_dataset": {"type": "string"},
-            "fx_files": {"type": "array"},
             "additional_datasets": {
                 "type": "array",
                 "items": {"$ref": "#/definitions/dataset"},
