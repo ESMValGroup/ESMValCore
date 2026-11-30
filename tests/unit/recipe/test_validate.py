@@ -26,7 +26,8 @@ if TYPE_CHECKING:
 
 
 def _issues(recipe: object) -> list[RecipeIssue]:
-    return validate._validate(recipe, None)
+    """Validate a recipe that is already loaded, so without positions."""
+    return validate._validate(recipe, None, None)
 
 
 def test_validate_recipe_valid() -> None:
@@ -172,6 +173,168 @@ def test_describe_other() -> None:
     assert validate._describe(error) == [RecipeIssue((), error.message)]
 
 
+def test_validate_recipe_positions() -> None:
+    issues = validate_recipe(get_test_recipe("invalid"))
+    unknown_preprocessor = (
+        "unknown value 'regird_to_1x1'. Not defined in the `preprocessors` "
+        "section. Did you mean 'regrid_to_1x1'?"
+    )
+    assert issues == [
+        RecipeIssue(
+            ("datasets", 1),
+            "missing required key 'dataset'.",
+            line=5,
+            column=5,
+        ),
+        RecipeIssue(
+            ("datasets", 1, "tier"),
+            "expected at most 3, got 7.",
+            line=5,
+            column=22,
+        ),
+        # Problems in an anchored mapping are found at the anchor, and where
+        # an alias uses it.
+        RecipeIssue(
+            ("diagnostics", "example", "variables", "ta", "preprocessor"),
+            unknown_preprocessor,
+            line=12,
+            column=27,
+        ),
+        RecipeIssue(
+            ("diagnostics", "example", "variables", "tas", "preprocessor"),
+            unknown_preprocessor,
+            line=14,
+            column=13,
+        ),
+        # Problems found by the schema and by other checks are sorted
+        # together.
+        RecipeIssue(
+            ("diagnostics", "example", "scripts", "plot", "script"),
+            "expected a string, got 1.",
+            line=18,
+            column=9,
+        ),
+    ]
+    assert str(issues[0]) == (
+        "line 5: datasets > 1: missing required key 'dataset'."
+    )
+
+
+MERGE_RECIPE = """\
+invalid: &invalid {tier: 7}
+valid: &valid {tier: 1}
+datasets:
+  - <<: [*invalid, *valid]
+    dataset: ERA5
+  - <<: *valid
+    <<: *invalid
+    dataset: ERA5
+"""
+
+
+def test_validate_recipe_positions_merge() -> None:
+    positions = {
+        issue.location: (issue.line, issue.column)
+        for issue in validate_recipe(MERGE_RECIPE)
+        if issue.location[-1:] == ("tier",)
+    }
+    # The problem is found at the alias that merges the anchored mapping. In
+    # a sequence of mappings to merge, the first one has priority. With
+    # repeated merge keys, the last one has priority.
+    assert positions == {
+        ("datasets", 0, "tier"): (4, 10),
+        ("datasets", 1, "tier"): (7, 9),
+    }
+
+
+ALIAS_RECIPE = """\
+datasets:
+  - &dataset {dataset: CanESM2, project: CMIP5, tier: 7}
+  - *dataset
+diagnostics:
+  base: &base
+    variables:
+      tas: &tas
+        preprocessor: undefined
+  derived:
+    <<: *base
+  value:
+    variables:
+      tas: *tas
+"""
+
+
+def test_validate_recipe_positions_alias() -> None:
+    positions = {
+        issue.location: (issue.line, issue.column)
+        for issue in validate_recipe(ALIAS_RECIPE)
+        if issue.location[-1:] in {("tier",), ("preprocessor",)}
+    }
+    # The value of the item at the alias in a sequence, of the item merged
+    # in by an alias, and of the item with an alias as value are found at
+    # the alias. Only the outermost alias matters.
+    base = ("variables", "tas", "preprocessor")
+    assert positions == {
+        ("datasets", 0, "tier"): (2, 49),
+        ("datasets", 1, "tier"): (3, 5),
+        ("diagnostics", "base", *base): (8, 9),
+        ("diagnostics", "derived", *base): (10, 9),
+        ("diagnostics", "value", *base): (13, 12),
+    }
+
+
+@pytest.mark.parametrize("name", ["example", "invalid"])
+def test_load(name: str) -> None:
+    text = get_test_recipe(name)
+    recipe, composed = validate._load(text)
+    assert recipe == yaml.safe_load(text)
+    assert composed is not None
+
+
+def test_load_empty() -> None:
+    assert validate._load("") == (None, None)
+
+
+def test_validate_recipe_key_without_position() -> None:
+    # The key is read as the number 16, which does not match its text.
+    issues = validate_recipe("preprocessors:\n  0x10: null\n")
+    assert issues[-1].location == ("preprocessors", 16)
+    assert issues[-1].line is None
+
+
+@pytest.mark.parametrize(
+    ("location", "position"),
+    [
+        ((), []),
+        (("b",), [0]),
+        (("a", 10), [1, 10]),
+        (("a", 2, "x"), [1, 2, 0]),
+        (("c", "d"), [2, 0]),
+        (("b", "y", "z"), [0, 1, 0]),
+    ],
+)
+def test_dict_position(
+    location: tuple[str | int, ...],
+    position: list[int],
+) -> None:
+    recipe = {"b": {"x": 1}, "a": [{}] * 3}
+    assert validate._dict_position(recipe, location) == position
+
+
+def test_issues_sorted_by_position_in_recipe() -> None:
+    """Test that issues are sorted by the recipe, not by the check."""
+    recipe = yaml.safe_load(get_test_recipe("example"))
+    diagnostic = recipe["diagnostics"]["example"]
+    diagnostic["variables"]["ta"]["preprocessor"] = "p"
+    diagnostic["scripts"]["plot"]["script"] = 1
+    recipe["documentation"]["title"] = None
+    assert [i.location for i in _issues(recipe)] == [
+        ("documentation", "title"),
+        ("diagnostics", "example", "variables", "ta", "preprocessor"),
+        ("diagnostics", "example", "scripts", "plot", "script"),
+    ]
+
+
 def test_validate_recipe_from_invalid_text() -> None:
     issues = validate_recipe("documentation:\n  title: [\n")
     assert len(issues) == 1
@@ -275,17 +438,17 @@ def test_failing_check_is_a_warning(mocker: MockerFixture) -> None:
     recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["documentation"]["title"] = None
     assert _issues(recipe) == [
-        # The other checks still run.
-        RecipeIssue(
-            ("documentation", "title"),
-            "expected a string, got None.",
-        ),
         RecipeIssue(
             (),
             "failed to run check '_find_unknown_preprocessors': "
             "KeyError('bug'). This is a bug, please report it at "
             "https://github.com/ESMValGroup/ESMValCore/issues.",
             severity="warning",
+        ),
+        # The other checks still run.
+        RecipeIssue(
+            ("documentation", "title"),
+            "expected a string, got None.",
         ),
     ]
 
@@ -297,17 +460,14 @@ def test_ensure_valid_recipe(tmp_path: Path) -> None:
 
 
 def test_ensure_valid_recipe_invalid(tmp_path: Path) -> None:
-    recipe = yaml.safe_load(get_test_recipe("example"))
-    recipe["datasets"][1]["tier"] = 7
-    del recipe["datasets"][1]["dataset"]
     path = tmp_path / "recipe_test.yml"
     msg = (
         f"Recipe {path} is invalid:\n"
-        "- datasets > 1 > tier: expected at most 3, got 7.\n"
-        "- datasets > 1: missing required key 'dataset'."
+        "- line 5: datasets > 1: missing required key 'dataset'.\n"
+        "- line 5: datasets > 1 > tier: expected at most 3, got 7.\n"
     )
     with pytest.raises(RecipeError, match=re.escape(msg)):
-        ensure_valid_recipe(yaml.safe_dump(recipe), path)
+        ensure_valid_recipe(get_test_recipe("invalid"), path)
 
 
 def test_ensure_valid_recipe_invalid_yaml(tmp_path: Path) -> None:
@@ -334,6 +494,6 @@ def test_ensure_valid_recipe_warnings(
     assert ensure_valid_recipe(text, path) == yaml.safe_load(text)
     (message,) = [r.getMessage() for r in caplog.records]
     assert message.startswith(
-        f"Recipe {path}: recipe: failed to run check "
+        f"Recipe {path}: line 2: recipe: failed to run check "
         "'_find_unknown_preprocessors'",
     )

@@ -3,7 +3,8 @@
 :func:`validate_recipe` checks a recipe against the JSON Schema from
 :mod:`esmvalcore._recipe.json_schema` and for problems that the schema cannot
 express, such as preprocessors that are used but not defined. These checks only
-need the recipe, so they are fast, and all problems are reported at once.
+need the recipe, so they are fast, and all problems are reported at once, with
+their position in the recipe file.
 
 Add a check here if it finds out whether the recipe itself is correct, unless
 the schema can express it. Checks of whether the recipe can run on this
@@ -20,7 +21,7 @@ import difflib
 import inspect
 import logging
 import typing
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import jsonschema
 import yaml
@@ -224,6 +225,224 @@ def _find_schema_issues(
     return issues
 
 
+# Positions of aliases, by the id of the node that contains the alias and
+# the index of the alias in a sequence or the id of its key in a mapping.
+_Aliases = dict[tuple[int, int], "_Mark"]
+
+
+class _Mark(typing.Protocol):
+    """A position in YAML text, from the parser of PyYAML or libyaml."""
+
+    line: int
+    column: int
+
+
+@dataclasses.dataclass
+class _Composed:
+    """A tree of nodes with the positions of aliases."""
+
+    root: yaml.Node
+    aliases: _Aliases
+
+
+# The C parser of libyaml is much faster than the one of PyYAML.
+if TYPE_CHECKING:
+    _Loader = yaml.CSafeLoader
+else:
+    _Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+class _AliasLoader(yaml.composer.Composer, _Loader):
+    """Loader that records where aliases are used.
+
+    An alias composes to the node of its anchor, so the node itself does not
+    tell where the alias is. The composer of PyYAML is used, also with the C
+    parser, so this can be recorded.
+    """
+
+    def __init__(self, stream: str) -> None:
+        _Loader.__init__(self, stream)
+        yaml.composer.Composer.__init__(self)
+        self.aliases: _Aliases = {}
+
+    def compose_node(
+        self,
+        parent: yaml.Node | None,
+        index: int,
+    ) -> yaml.Node | None:
+        # The index is the position in a sequence or, despite the type stubs
+        # of PyYAML, the key node in a mapping, or None for a key or the root
+        # node.
+        event = None if parent is None or index is None else self.peek_event()
+        if isinstance(event, yaml.AliasEvent) and event.start_mark is not None:
+            child = index if isinstance(index, int) else id(index)
+            self.aliases[id(parent), child] = event.start_mark
+        return super().compose_node(parent, index)
+
+
+def _mapping_items(
+    node: yaml.MappingNode,
+    aliases: _Aliases,
+) -> list[tuple[yaml.Node, yaml.Node, _Mark | None]]:
+    """Get the items of a mapping, including those from merge keys (``<<``).
+
+    The items are in the order that PyYAML uses to construct the mapping, so
+    if a key occurs more than once, the last item is the one that is used.
+    Each item comes with the position of the alias that merged it into the
+    mapping, if any.
+    """
+    merged: list[tuple[yaml.Node, yaml.Node, _Mark | None]] = []
+    items = []
+    for key_node, value_node in node.value:
+        if key_node.tag == "tag:yaml.org,2002:merge":
+            sources = (
+                [
+                    (source, aliases.get((id(value_node), i)))
+                    for i, source in enumerate(value_node.value)
+                ]
+                if isinstance(value_node, yaml.SequenceNode)
+                else [(value_node, aliases.get((id(node), id(key_node))))]
+            )
+            # In a sequence of mappings to merge, the first one has priority.
+            for source, alias in reversed(sources):
+                if isinstance(source, yaml.MappingNode):
+                    merged.extend(
+                        (key, value, alias or inner)
+                        for key, value, inner in _mapping_items(
+                            source,
+                            aliases,
+                        )
+                    )
+        else:
+            items.append((key_node, value_node, None))
+    return merged + items
+
+
+def _find_child(
+    node: yaml.Node,
+    key: str | int,
+    aliases: _Aliases,
+) -> tuple[_Mark, yaml.Node, _Mark | None] | None:
+    """Find an item in a mapping or sequence.
+
+    Returns the position of the item, its value node, and the position of
+    the alias through which the value is reached, if any. Merge keys (``<<``)
+    are followed, so an item that comes from an anchor is found at the alias
+    that merges it.
+    """
+    found = None
+    if isinstance(node, yaml.MappingNode):
+        for key_node, value_node, merged in _mapping_items(node, aliases):
+            if isinstance(key_node, yaml.ScalarNode) and (
+                key_node.value == str(key)
+            ):
+                alias = merged or aliases.get((id(node), id(key_node)))
+                found = merged or key_node.start_mark, value_node, alias
+    elif (
+        isinstance(node, yaml.SequenceNode)
+        and isinstance(key, int)
+        and key < len(node.value)
+    ):
+        item = node.value[key]
+        alias = aliases.get((id(node), key))
+        found = alias or item.start_mark, item, alias
+    return found
+
+
+def _yaml_position(
+    root: yaml.Node,
+    aliases: _Aliases,
+    location: _Location,
+) -> _Mark | None:
+    """Find the position of a location in the YAML text of a recipe.
+
+    For an item of a mapping, this is the position of its key. For an item
+    inside an anchored node, this is the position of the alias that leads to
+    it, so the problem is shown where the anchored node is used.
+    """
+    node = root
+    position = root.start_mark
+    via_alias = None
+    for key in location:
+        found = _find_child(node, key, aliases)
+        if found is None:
+            return None
+        position, node, alias = found
+        position = via_alias or position
+        via_alias = via_alias or alias
+    return position
+
+
+def _dict_position(recipe: object, location: _Location) -> list[int]:
+    """Find the position of a location in a loaded recipe.
+
+    Keys that are not in the recipe come after the keys that are.
+    """
+    position = []
+    node = recipe
+    for key in location:
+        if isinstance(node, dict):
+            keys = list(node)
+            position.append(keys.index(key) if key in keys else len(keys))
+            node = node.get(key)
+        elif isinstance(node, list) and isinstance(key, int):
+            position.append(key)
+            node = node[key] if key < len(node) else None
+        else:
+            position.append(0)
+            node = None
+    return position
+
+
+def _locate(
+    issues: list[RecipeIssue],
+    composed: _Composed,
+) -> list[RecipeIssue]:
+    """Add line and column numbers to issues."""
+    located = []
+    for issue in issues:
+        position = (
+            None
+            if issue.line is not None
+            else _yaml_position(
+                composed.root,
+                composed.aliases,
+                issue.location,
+            )
+        )
+        located.append(
+            issue
+            if position is None
+            else dataclasses.replace(
+                issue,
+                line=position.line + 1,
+                column=position.column + 1,
+            ),
+        )
+    return located
+
+
+def _load(text: str) -> tuple[Any, _Composed | None]:
+    """Load a recipe from YAML text, with the tree of nodes it is made of.
+
+    The tree is None if the text is empty.
+
+    Raises
+    ------
+    yaml.YAMLError
+        If the text is not valid YAML.
+    """
+    recipe = _parse_yaml(text)
+    loader = _AliasLoader(text)
+    try:
+        root = loader.get_single_node()
+    finally:
+        loader.dispose()
+    if root is None:
+        return recipe, None
+    return recipe, _Composed(root, loader.aliases)
+
+
 def _mapping(data: object, key: str) -> dict:
     """Get a mapping from a recipe, or an empty one if it is not there."""
     value = data.get(key) if isinstance(data, dict) else None
@@ -357,13 +576,14 @@ def validate_recipe(
     Returns
     -------
     :
-        The problems found. The list is empty if the recipe is valid.
+        The problems found, sorted by their position in the text. The list is
+        empty if the recipe is valid.
     """
     try:
-        recipe = _parse_yaml(text)
+        recipe, composed = _load(text)
     except yaml.YAMLError as exc:
         return [yaml_error_issue(exc)]
-    return _validate(recipe, session)
+    return _validate(recipe, composed, session)
 
 
 _Check = collections.abc.Callable[..., list[RecipeIssue]]
@@ -409,8 +629,16 @@ def _run_checks(
     return issues
 
 
-def _validate(recipe: object, session: Session | None) -> list[RecipeIssue]:
-    """Validate a recipe that has been loaded."""
+def _validate(
+    recipe: object,
+    composed: _Composed | None,
+    session: Session | None,
+) -> list[RecipeIssue]:
+    """Validate a recipe that has been loaded.
+
+    If the tree of nodes that the recipe was loaded from is given, the
+    issues get line and column numbers.
+    """
     config = CFG if session is None else session
     checks: list[_Check] = [
         _find_schema_issues,
@@ -418,7 +646,18 @@ def _validate(recipe: object, session: Session | None) -> list[RecipeIssue]:
     ]
     # Datasets in the `datasets` section belong to every variable group, so
     # checks of datasets can report the same issue repeatedly.
-    return list(dict.fromkeys(_run_checks(checks, recipe, config)))
+    issues = list(dict.fromkeys(_run_checks(checks, recipe, config)))
+    if composed is not None:
+        issues = _locate(issues, composed)
+    return sorted(
+        issues,
+        key=lambda i: (
+            i.line is None,
+            i.line or 0,
+            i.column or 0,
+            _dict_position(recipe, i.location),
+        ),
+    )
 
 
 def ensure_valid_recipe(
@@ -430,11 +669,11 @@ def ensure_valid_recipe(
     logger.debug("Validating recipe %s", path)
     recipe = None
     try:
-        recipe = _parse_yaml(text)
+        recipe, composed = _load(text)
     except yaml.YAMLError as exc:
         issues = [yaml_error_issue(exc)]
     else:
-        issues = _validate(recipe, session)
+        issues = _validate(recipe, composed, session)
     for issue in issues:
         if issue.severity == "warning":
             logger.warning("Recipe %s: %s", path, issue)
