@@ -51,7 +51,6 @@ def _facets_schema() -> JSONSchema:
             "mip": {"type": "string"},
             "exp": _string_or_list(),
             "ensemble": _string_or_list(),
-            "realm": {"type": "string"},
             "start_year": year,
             "end_year": year,
             "tier": {"type": "integer", "minimum": 1, "maximum": 3},
