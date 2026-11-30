@@ -620,9 +620,7 @@ def _remove_formula_term_cubes(
         if coord is not None
     }
     return iris.cube.CubeList(
-        cube
-        for cube in cubes
-        if cube.aux_factories or cube.var_name not in formula_terms
+        cube for cube in cubes if cube.var_name not in formula_terms
     )
 
 

@@ -104,4 +104,7 @@ def test_cl_fix_metadata(fix_class):
     )
     vardef = get_var_info("CMIP6", "Amon", "cl")
     fixed_cubes = fix_class(vardef).fix_metadata(iris.cube.CubeList([cube]))
-    assert fixed_cubes[0].coord(var_name="ps").standard_name is None
+    assert (
+        fixed_cubes[0].coord(var_name="ps").standard_name
+        == "surface_air_pressure"
+    )
