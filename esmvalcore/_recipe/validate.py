@@ -309,7 +309,7 @@ def _find_unknown_preprocessors(recipe: object) -> list[RecipeIssue]:
     Datasets can override the preprocessor of their variable group.
     """
     preprocessors = {"default", *map(str, _mapping(recipe, "preprocessors"))}
-    names = []
+    names: list[tuple[_Path, object]] = []
     for group in _variable_groups(recipe):
         # The schema reports preprocessors of variable groups that are not a
         # string.
