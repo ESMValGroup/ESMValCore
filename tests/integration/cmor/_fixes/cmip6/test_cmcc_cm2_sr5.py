@@ -39,4 +39,6 @@ def test_cl_fix_metadata(cl_cubes):
     fix = Cl(vardef)
     assert cl_cubes[0].coord(var_name="ps").standard_name == "air_pressure"
     out_cube = fix.fix_metadata(cl_cubes)[0]
-    assert out_cube.coord(var_name="ps").standard_name is None
+    assert (
+        out_cube.coord(var_name="ps").standard_name == "surface_air_pressure"
+    )

@@ -21,5 +21,5 @@ class Cl(Fix):
         """
         cube = self.get_cube_from_list(cubes)
         ps_coord = cube.coord(var_name="ps")
-        ps_coord.standard_name = None
+        ps_coord.standard_name = "surface_air_pressure"
         return cubes
