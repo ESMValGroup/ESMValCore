@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from esmvalcore._recipe.json_schema import _join_or, generate_recipe_schema
-from tests.unit.recipe.example_recipes import RECIPE
+from tests.unit.recipe.recipes import get_test_recipe
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +22,7 @@ def test_schema_is_valid(schema: dict[str, Any]) -> None:
 
 
 def test_recipe_is_valid(schema: dict[str, Any]) -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     jsonschema.validate(recipe, schema)
 
 

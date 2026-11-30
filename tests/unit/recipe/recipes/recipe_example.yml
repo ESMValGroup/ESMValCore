@@ -1,6 +1,4 @@
-"""Example recipes for the tests of recipe validation."""
-
-RECIPE = """
+---
 documentation:
   title: Example recipe
   description: Example recipe.
@@ -60,4 +58,3 @@ diagnostics:
         ancestors: [example/ta]
         quickplot:
           plot_type: pcolormesh
-"""

@@ -17,7 +17,7 @@ from esmvalcore._recipe.validate import (
     validate_recipe,
 )
 from esmvalcore.exceptions import RecipeError
-from tests.unit.recipe.example_recipes import RECIPE
+from tests.unit.recipe.recipes import get_test_recipe
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -30,7 +30,7 @@ def _issues(recipe: object) -> list[RecipeIssue]:
 
 
 def test_validate_recipe_valid() -> None:
-    assert validate_recipe(RECIPE) == []
+    assert validate_recipe(get_test_recipe("example")) == []
 
 
 @pytest.mark.parametrize(
@@ -109,7 +109,7 @@ def test_validate_recipe_invalid(
     value: object,
     message: str,
 ) -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     parent = recipe
     for key in location[:-1]:
         parent = parent[key]
@@ -125,13 +125,13 @@ def test_validate_recipe_invalid(
     ],
 )
 def test_validate_recipe_missing_section(key: str, message: str) -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     del recipe[key]
     assert [str(i) for i in _issues(recipe)] == [message]
 
 
 def test_validate_recipe_missing_keys() -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["documentation"] = {"title": "Example"}
     assert [str(i) for i in _issues(recipe)] == [
         ("documentation: missing required keys 'description', 'authors'."),
@@ -139,7 +139,7 @@ def test_validate_recipe_missing_keys() -> None:
 
 
 def test_validate_recipe_unknown_keys_allowed() -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["documentation"]["domains"] = ["global"]
     recipe["diagnostics"]["example"]["plot_types"] = ["map"]
     assert _issues(recipe) == []
@@ -201,7 +201,7 @@ def test_recipe_issue_str() -> None:
 
 
 def test_validate_recipe_unknown_preprocessor() -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["diagnostics"]["example"]["variables"]["ta"]["preprocessor"] = "p"
     assert _issues(recipe) == [
         RecipeIssue(
@@ -234,7 +234,7 @@ def test_validate_recipe_unknown_dataset_preprocessor(
     location: tuple[str | int, ...],
     value: str | None,
 ) -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     node: Any = recipe
     for key in location:
         node = node[key]
@@ -252,7 +252,7 @@ def test_validate_recipe_unknown_dataset_preprocessor(
 
 
 def test_validate_recipe_default_preprocessor() -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     del recipe["preprocessors"]["default"]
     variable = recipe["diagnostics"]["example"]["variables"]["ta"]
     variable["preprocessor"] = "default"
@@ -260,7 +260,7 @@ def test_validate_recipe_default_preprocessor() -> None:
 
 
 def test_validate_recipe_null_variable_group() -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["diagnostics"]["example"]["variables"]["pr"] = None
     assert _issues(recipe) == []
 
@@ -272,7 +272,7 @@ def test_failing_check_is_a_warning(mocker: MockerFixture) -> None:
         autospec=True,
         side_effect=KeyError("bug"),
     )
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["documentation"]["title"] = None
     assert _issues(recipe) == [
         # The other checks still run.
@@ -292,11 +292,12 @@ def test_failing_check_is_a_warning(mocker: MockerFixture) -> None:
 
 def test_ensure_valid_recipe(tmp_path: Path) -> None:
     path = tmp_path / "recipe_test.yml"
-    assert ensure_valid_recipe(RECIPE, path) == yaml.safe_load(RECIPE)
+    text = get_test_recipe("example")
+    assert ensure_valid_recipe(text, path) == yaml.safe_load(text)
 
 
 def test_ensure_valid_recipe_invalid(tmp_path: Path) -> None:
-    recipe = yaml.safe_load(RECIPE)
+    recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["datasets"][1]["tier"] = 7
     del recipe["datasets"][1]["dataset"]
     path = tmp_path / "recipe_test.yml"
@@ -329,7 +330,8 @@ def test_ensure_valid_recipe_warnings(
         side_effect=KeyError("bug"),
     )
     path = tmp_path / "recipe_test.yml"
-    assert ensure_valid_recipe(RECIPE, path) == yaml.safe_load(RECIPE)
+    text = get_test_recipe("example")
+    assert ensure_valid_recipe(text, path) == yaml.safe_load(text)
     (message,) = [r.getMessage() for r in caplog.records]
     assert message.startswith(
         f"Recipe {path}: recipe: failed to run check "
