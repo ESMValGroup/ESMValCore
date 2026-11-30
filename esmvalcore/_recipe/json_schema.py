@@ -15,9 +15,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from esmvalcore import __version__
+from esmvalcore.config import CFG
 
 if TYPE_CHECKING:
-    from esmvalcore.config import Session
+    from esmvalcore.config import Config, Session
 
 JSONSchema = dict[str, Any]
 
@@ -131,23 +132,30 @@ def _documentation_schema() -> JSONSchema:
     }
 
 
-def generate_recipe_schema(
-    # The schema will depend on the configuration, e.g. the projects.
-    session: Session | None = None,  # noqa: ARG001
-) -> JSONSchema:
+def generate_recipe_schema(session: Session | None = None) -> JSONSchema:
     """Generate a JSON Schema for recipes.
 
     Parameters
     ----------
     session:
-        The session that the recipe will be run with. Not used yet, it is
-        reserved for parts of the schema that depend on the configuration.
+        The session that the recipe will be run with. If not given, the
+        configuration in :obj:`esmvalcore.config.CFG` is used. Not used yet,
+        it is reserved for parts of the schema that depend on the
+        configuration.
 
     Returns
     -------
     :
         A JSON Schema (draft-07) that describes a recipe.
     """
+    return _generate_schema(CFG if session is None else session)
+
+
+def _generate_schema(
+    # The schema will depend on the configuration, e.g. the projects.
+    config: Config | Session,  # noqa: ARG001
+) -> JSONSchema:
+    """Generate a JSON Schema for recipes from the configuration."""
     return _recipe_schema()
 
 

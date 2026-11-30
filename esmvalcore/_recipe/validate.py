@@ -28,16 +28,17 @@ import yaml
 from esmvalcore._recipe._io import _parse_yaml
 from esmvalcore._recipe.json_schema import (
     JSONSchema,
+    _generate_schema,
     _join_or,
-    generate_recipe_schema,
 )
+from esmvalcore.config import CFG
 from esmvalcore.exceptions import RecipeError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
-    from esmvalcore.config import Session
+    from esmvalcore.config import Config, Session
 
 logger = logging.getLogger(__name__)
 
@@ -212,11 +213,11 @@ def _describe(error: jsonschema.ValidationError) -> list[RecipeIssue]:
 
 def _find_schema_issues(
     recipe: object,
-    session: Session | None,
+    config: Config | Session,
 ) -> list[RecipeIssue]:
     """Find the problems that the JSON Schema reports."""
     issues = []
-    validator = jsonschema.Draft7Validator(generate_recipe_schema(session))
+    validator = jsonschema.Draft7Validator(_generate_schema(config))
     for error in validator.iter_errors(recipe):
         for relevant in _relevant_errors(error):
             issues.extend(_describe(relevant))
@@ -368,15 +369,16 @@ def validate_recipe(
 _Check = collections.abc.Callable[..., list[RecipeIssue]]
 """A check of a recipe.
 
-It takes the recipe as its first argument and, if it has a ``session``
-argument, the session that the recipe will be run with.
+It takes the recipe as its first argument and, if it has a ``config``
+argument, the configuration: the session that the recipe will be run with,
+or :obj:`esmvalcore.config.CFG` if there is no session.
 """
 
 
 def _run_checks(
     checks: list[_Check],
     recipe: object,
-    session: Session | None,
+    config: Config | Session,
 ) -> list[RecipeIssue]:
     """Run checks, reporting a check that fails as a warning.
 
@@ -386,8 +388,8 @@ def _run_checks(
     issues = []
     for find in checks:
         kwargs = (
-            {"session": session}
-            if "session" in inspect.signature(find).parameters
+            {"config": config}
+            if "config" in inspect.signature(find).parameters
             else {}
         )
         try:
@@ -409,13 +411,14 @@ def _run_checks(
 
 def _validate(recipe: object, session: Session | None) -> list[RecipeIssue]:
     """Validate a recipe that has been loaded."""
+    config = CFG if session is None else session
     checks: list[_Check] = [
         _find_schema_issues,
         _find_unknown_preprocessors,
     ]
     # Datasets in the `datasets` section belong to every variable group, so
     # checks of datasets can report the same issue repeatedly.
-    return list(dict.fromkeys(_run_checks(checks, recipe, session)))
+    return list(dict.fromkeys(_run_checks(checks, recipe, config)))
 
 
 def ensure_valid_recipe(
