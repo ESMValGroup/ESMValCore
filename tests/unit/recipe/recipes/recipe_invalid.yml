@@ -1,0 +1,18 @@
+---
+documentation: {title: Test, description: Test., authors: [andela_bouwe]}
+datasets:
+  - {dataset: CanESM2, project: CMIP5, exp: historical, ensemble: r1i1p1}
+  - {project: CMIP5, tier: 7, exp: historical, ensemble: r1i1p1}
+preprocessors:
+  regrid_to_1x1:
+    regrid: {target_grid: 1x1, scheme: linear}
+diagnostics:
+  example:
+    variables:
+      ta: &ta {mip: Amon, preprocessor: regird_to_1x1}
+      tas:
+        <<: *ta
+        short_name: tas
+    scripts:
+      plot:
+        script: 1

@@ -6,7 +6,7 @@ Recipes are checked against a `JSON Schema <https://json-schema.org>`__ that
 describes their structure.
 The same schema can be used by editors to check recipes while writing them.
 
-For example, to find the problems in a recipe:
+For example, to find the problems in a recipe, with their line numbers:
 
 >>> from esmvalcore.recipe import validate_recipe
 >>> text = '''
@@ -28,7 +28,7 @@ For example, to find the problems in a recipe:
 ... '''
 >>> for issue in validate_recipe(text):
 ...     print(issue)
-diagnostics > air_temperature > variables > tas > preprocessor: unknown value 'regird_to_1x1'. Not defined in the `preprocessors` section. Did you mean 'regrid_to_1x1'?
+line 15: diagnostics > air_temperature > variables > tas > preprocessor: unknown value 'regird_to_1x1'. Not defined in the `preprocessors` section. Did you mean 'regrid_to_1x1'?
 """
 
 from esmvalcore._recipe.json_schema import generate_recipe_schema
