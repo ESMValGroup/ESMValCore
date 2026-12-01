@@ -1,0 +1,202 @@
+"""JSON Schema for recipes.
+
+The schema describes the structure of a recipe. ESMValCore uses it to validate
+recipes, and editors can use it to offer validation and completion while
+writing a recipe.
+
+Add a rule here if a JSON Schema can express it, so editors can report it too.
+Checks of a recipe that the schema cannot express belong in
+:mod:`esmvalcore._recipe.validate`, and checks that need the input data in
+:mod:`esmvalcore._recipe.check`.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from esmvalcore import __version__
+from esmvalcore.config import CFG
+
+if TYPE_CHECKING:
+    from esmvalcore.config import Config, Session
+
+JSONSchema = dict[str, Any]
+
+SCHEMA_DIALECT = "http://json-schema.org/draft-07/schema#"
+
+
+def _string_or_list() -> JSONSchema:
+    return {
+        "anyOf": [
+            {"type": "string"},
+            {"type": "array", "items": {"type": "string"}},
+        ],
+    }
+
+
+def _string_list(min_items: int = 0) -> JSONSchema:
+    schema: JSONSchema = {"type": "array", "items": {"type": "string"}}
+    if min_items:
+        schema["minItems"] = min_items
+    return schema
+
+
+def _facets_schema() -> JSONSchema:
+    """Create a JSON Schema for the facets of a dataset or variable."""
+    year = {"type": "integer", "minimum": 0, "maximum": 10000}
+    return {
+        "type": "object",
+        "properties": {
+            "dataset": {"type": "string"},
+            "project": {"type": "string"},
+            "mip": {"type": "string"},
+            "exp": _string_or_list(),
+            "ensemble": _string_or_list(),
+            "start_year": year,
+            "end_year": year,
+            "tier": {"type": "integer", "minimum": 1, "maximum": 3},
+            "type": {"type": "string"},
+        },
+    }
+
+
+def _dataset_schema() -> JSONSchema:
+    return {
+        "allOf": [{"$ref": "#/definitions/facets"}],
+        "required": ["dataset"],
+    }
+
+
+def _variable_schema() -> JSONSchema:
+    return {
+        "allOf": [{"$ref": "#/definitions/facets"}],
+        "properties": {
+            "preprocessor": {"type": "string"},
+            "reference_dataset": {"type": "string"},
+            "alternative_dataset": {"type": "string"},
+            "additional_datasets": {
+                "type": "array",
+                "items": {"$ref": "#/definitions/dataset"},
+            },
+        },
+    }
+
+
+def _script_schema() -> JSONSchema:
+    return {
+        "type": "object",
+        "properties": {"script": {"type": "string"}},
+    }
+
+
+def _diagnostic_schema() -> JSONSchema:
+    return {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "description": {"type": ["string", "null"]},
+            "themes": _string_list(),
+            "realms": _string_list(),
+            "variables": {
+                "type": ["object", "null"],
+                "additionalProperties": {
+                    "anyOf": [
+                        {"$ref": "#/definitions/variable"},
+                        {"type": "null"},
+                    ],
+                },
+            },
+            "scripts": {
+                "type": ["object", "null"],
+                "additionalProperties": {"$ref": "#/definitions/script"},
+            },
+            "additional_datasets": {
+                "type": "array",
+                "items": {"$ref": "#/definitions/dataset"},
+            },
+        },
+    }
+
+
+def _documentation_schema() -> JSONSchema:
+    return {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "description": {"type": "string"},
+            "authors": _string_list(min_items=1),
+            "projects": _string_list(),
+            "references": _string_list(),
+        },
+        "required": ["title", "description", "authors"],
+    }
+
+
+def generate_recipe_schema(session: Session | None = None) -> JSONSchema:
+    """Generate a JSON Schema for recipes.
+
+    Parameters
+    ----------
+    session:
+        The session that the recipe will be run with. If not given, the
+        configuration in :obj:`esmvalcore.config.CFG` is used. Not used yet,
+        it is reserved for parts of the schema that depend on the
+        configuration.
+
+    Returns
+    -------
+    :
+        A JSON Schema (draft-07) that describes a recipe.
+    """
+    return _generate_schema(CFG if session is None else session)
+
+
+def _generate_schema(
+    # The schema will depend on the configuration, e.g. the projects.
+    config: Config | Session,  # noqa: ARG001
+) -> JSONSchema:
+    """Generate a JSON Schema for recipes from the configuration."""
+    return _recipe_schema()
+
+
+def _recipe_schema() -> JSONSchema:
+    """Generate a JSON Schema for recipes."""
+    return {
+        "$schema": SCHEMA_DIALECT,
+        "title": "ESMValTool recipe",
+        "description": (
+            f"Recipe for ESMValTool, generated by ESMValCore {__version__}."
+        ),
+        "type": "object",
+        "properties": {
+            "documentation": {"$ref": "#/definitions/documentation"},
+            "datasets": {
+                "type": "array",
+                "items": {"$ref": "#/definitions/dataset"},
+            },
+            "preprocessors": {
+                "type": "object",
+                "additionalProperties": {"type": "object"},
+            },
+            "diagnostics": {
+                "type": "object",
+                "additionalProperties": {"$ref": "#/definitions/diagnostic"},
+            },
+        },
+        "required": ["documentation", "diagnostics"],
+        "definitions": {
+            "documentation": _documentation_schema(),
+            "facets": _facets_schema(),
+            "dataset": _dataset_schema(),
+            "variable": _variable_schema(),
+            "script": _script_schema(),
+            "diagnostic": _diagnostic_schema(),
+        },
+    }
+
+
+def _join_or(items: list[str]) -> str:
+    """Join items like "a, b, or c"."""
+    if len(items) <= 2:
+        return " or ".join(items)
+    return ", ".join(items[:-1]) + ", or " + items[-1]

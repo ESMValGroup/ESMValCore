@@ -1,4 +1,15 @@
-"""Module with functions to check a recipe."""
+"""Check a recipe while its tasks are created.
+
+These checks find out whether a recipe can run on this machine, so they
+depend on more than the recipe: the input data that was found, the facets of
+each dataset after they have been completed, other files on disk such as
+shapefiles, or the installed software. Each check raises a
+:class:`~esmvalcore.exceptions.RecipeError` for the first problem it finds.
+
+Checks of whether the recipe itself is correct belong in
+:mod:`esmvalcore._recipe.validate`, so the problems are found before the data
+is searched, and also by editors.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +23,6 @@ from shutil import which
 from typing import TYPE_CHECKING, Any
 
 import isodate
-import yamale
 
 import esmvalcore.preprocessor
 from esmvalcore.exceptions import InputFilesNotFound, RecipeError
@@ -33,7 +43,6 @@ from esmvalcore.preprocessor._supplementary_vars import (
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
-    from pathlib import Path
 
     from esmvalcore._task import TaskSet
     from esmvalcore.dataset import Dataset
@@ -105,19 +114,8 @@ def ncl_version() -> None:
         raise RecipeError(msg)
 
 
-def recipe_with_schema(recipe: dict, path: Path) -> None:
-    """Check if the recipe content matches schema."""
-    schema_file = os.path.join(os.path.dirname(__file__), "recipe_schema.yml")
-    logger.debug("Checking recipe against schema %s", schema_file)
-    schema = yamale.make_schema(schema_file)
-    yamale.validate(schema, [(recipe, path)], strict=False)
-
-
-def diagnostics(diags: dict[str, dict[str, Any]] | None) -> None:
+def diagnostics(diags: dict[str, dict[str, Any]]) -> None:
     """Check diagnostics in recipe."""
-    if diags is None:
-        msg = "The given recipe does not have any diagnostic."
-        raise RecipeError(msg)
     for name, diagnostic in diags.items():
         if "scripts" not in diagnostic:
             msg = f"Missing scripts section in diagnostic '{name}'."

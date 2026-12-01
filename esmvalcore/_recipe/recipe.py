@@ -12,8 +12,6 @@ from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import yaml
-
 import esmvalcore.io.esgf
 from esmvalcore import __version__
 from esmvalcore._provenance import get_recipe_provenance
@@ -24,6 +22,7 @@ from esmvalcore._recipe.to_datasets import (
     _get_input_datasets,
     _representative_datasets,
 )
+from esmvalcore._recipe.validate import ensure_valid_recipe
 from esmvalcore._recipe.writer import to_yaml
 from esmvalcore._task import DiagnosticTask, ResumeTask, TaskSet
 from esmvalcore.config._dask import validate_dask_config
@@ -87,14 +86,7 @@ USED_DATASETS: list[Dataset] = []
 def read_recipe_file(filename: Path, session: Session) -> Recipe:
     """Read a recipe from file."""
     recipe_text = filename.read_text(encoding="utf-8")
-    try:
-        # Use CSafeLoader for speed, but fall back to SafeLoader for better
-        # error messages if parsing fails or if CSafeLoader is not available.
-        raw_recipe = yaml.load(recipe_text, Loader=yaml.CSafeLoader)
-    except (yaml.YAMLError, AttributeError):
-        raw_recipe = yaml.safe_load(recipe_text)
-    check.recipe_with_schema(raw_recipe, path=filename)
-
+    raw_recipe = ensure_valid_recipe(recipe_text, filename, session)
     return Recipe(raw_recipe, session, recipe_file=filename)
 
 
@@ -857,13 +849,8 @@ def _get_preprocessor_task(
     # First set up the preprocessor profile
     facets = datasets[0].facets
     session = datasets[0].session
+    # The preprocessor is checked when the recipe is validated.
     preprocessor = str(facets.get("preprocessor", "default"))
-    if preprocessor not in profiles:
-        msg = (
-            f"Unknown preprocessor '{preprocessor}' in variable "
-            f"{facets['variable_group']} of diagnostic {facets['diagnostic']}"
-        )
-        raise RecipeError(msg)
     logger.info(
         "Creating preprocessor '%s' task for variable '%s'",
         preprocessor,
