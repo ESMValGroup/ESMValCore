@@ -60,7 +60,10 @@ from netCDF4 import Dataset
 
 import esmvalcore.io.protocol
 from esmvalcore.exceptions import ESMValCoreDeprecationWarning
-from esmvalcore.iris_helpers import ignore_warnings_context
+from esmvalcore.iris_helpers import (
+    _remove_formula_term_cubes,
+    ignore_warnings_context,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -521,6 +524,19 @@ class LocalDataSource(esmvalcore.io.protocol.DataSource):
         self.rootpath = Path(os.path.expandvars(self.rootpath)).expanduser()
         self._regex_pattern = self._templates_to_regex()
 
+    @property
+    def searchable_facets(self) -> frozenset[str]:
+        """Facets that can be used to search for data.
+
+        These are the facets in :attr:`dirname_template` and
+        :attr:`filename_template`.
+        """
+        templates = f"{self.dirname_template}/{self.filename_template}"
+        return frozenset(
+            _get_caps_options(tag)[0]
+            for tag in re.findall(r"{([^}]*)}", templates)
+        )
+
     def _get_glob_patterns(self, **facets: FacetValue) -> list[Path]:
         """Compose the globs that will be used to look for files."""
         dirname_globs = _replace_tags(self.dirname_template, facets)
@@ -978,6 +994,11 @@ class LocalFile(type(Path()), esmvalcore.io.protocol.DataElement):  # type: igno
     def to_iris(self) -> iris.cube.CubeList:
         """Load the data as Iris cubes.
 
+        Cubes that iris loads for the reference surface of a derived
+        coordinate (e.g., surface air pressure for hybrid pressure
+        coordinates) are not returned, because they duplicate the auxiliary
+        coordinate of the cube that uses them.
+
         Returns
         -------
         iris.cube.CubeList
@@ -993,6 +1014,8 @@ class LocalFile(type(Path()), esmvalcore.io.protocol.DataElement):  # type: igno
                 cubes = iris.load(file, callback=_restore_lat_lon_units)
             else:
                 cubes = iris.load_raw(file, callback=_restore_lat_lon_units)
+
+        cubes = _remove_formula_term_cubes(cubes)
 
         for cube in cubes:
             cube.attributes.globals["source_file"] = str(file)
