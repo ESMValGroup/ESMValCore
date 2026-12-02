@@ -44,10 +44,29 @@ class Cl(Fix):
 
     @staticmethod
     def _fix_bounds_order(dataset: ncdata.NcData) -> None:
-        """Correct the order of the bounds of ``a`` and ``b``."""
+        """Correct the order of the bounds of ``a`` and ``b``.
+
+        Depending on the version of the data, the bounds are stored in reverse
+        order of the levels, the two bounds of each level are swapped, both,
+        or neither.
+        """
+        variables = dataset.variables
+        points = np.asarray(variables["a"].data + variables["b"].data)
+        bounds = np.asarray(
+            variables["a_bnds"].data + variables["b_bnds"].data,
+        )
+        # The bounds of the first level should contain its point.
+        reverse_levels = not bounds[0].min() <= points[0] <= bounds[0].max()
+        if reverse_levels:
+            bounds = bounds[::-1]
+        # The bounds of each level should be in the same order as the levels.
+        swap_bounds = (points[1] > points[0]) != (bounds[0, 1] > bounds[0, 0])
         for var_name in ("a_bnds", "b_bnds"):
-            bounds = dataset.variables[var_name]
-            bounds.data = bounds.data[::-1, :]
+            var = variables[var_name]
+            if reverse_levels:
+                var.data = var.data[::-1, :]
+            if swap_bounds:
+                var.data = var.data[:, ::-1]
 
     def fix_file(
         self,

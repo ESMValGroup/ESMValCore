@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import iris
 import iris.cube
+import netCDF4
 import numpy as np
 import pandas as pd
 import pytest
@@ -107,6 +109,49 @@ def test_cl_fix_file(tmp_path: Path, test_data_path: Path) -> None:
     fixed_air_pressure_coord = fixed_cl_cube.coord("air_pressure")
     assert fixed_air_pressure_coord.points is not None
     assert fixed_air_pressure_coord.bounds is not None
+    np.testing.assert_allclose(
+        fixed_air_pressure_coord.points,
+        AIR_PRESSURE_POINTS,
+    )
+    np.testing.assert_allclose(
+        fixed_air_pressure_coord.bounds,
+        AIR_PRESSURE_BOUNDS,
+    )
+
+
+# The bounds in cesm2_cl.nc are stored in reverse order of the levels, these
+# reorderings turn them into the other orders found in the CESM2 data.
+@pytest.mark.parametrize(
+    "reorder",
+    [
+        pytest.param((slice(None, None, -1), slice(None)), id="correct"),
+        pytest.param(
+            (slice(None, None, -1), slice(None, None, -1)),
+            id="bounds_swapped",
+        ),
+        pytest.param(
+            (slice(None), slice(None, None, -1)),
+            id="levels_reversed_and_bounds_swapped",
+        ),
+    ],
+)
+def test_cl_fix_file_bounds_order(
+    tmp_path: Path,
+    test_data_path: Path,
+    reorder: tuple[slice, slice],
+) -> None:
+    """Test ``fix_file`` for ``cl`` with bounds in a different order."""
+    nc_path = tmp_path / "cesm2_cl.nc"
+    shutil.copy(test_data_path / "cesm2_cl.nc", nc_path)
+    with netCDF4.Dataset(nc_path, "a") as dataset:
+        for var_name in ("a_bnds", "b_bnds"):
+            dataset[var_name][:] = dataset[var_name][reorder]
+
+    vardef = get_var_info("CMIP6", "Amon", "cl")
+    assert isinstance(vardef, VariableInfo)
+    fixed_cubes = Cl(vardef).fix_file(nc_path, tmp_path)
+    assert isinstance(fixed_cubes, Sequence)
+    fixed_air_pressure_coord = fixed_cubes[0].coord("air_pressure")
     np.testing.assert_allclose(
         fixed_air_pressure_coord.points,
         AIR_PRESSURE_POINTS,
