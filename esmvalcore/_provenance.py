@@ -15,6 +15,7 @@ from PIL.PngImagePlugin import PngInfo
 from prov.model import ProvDerivation, ProvDocument
 
 from esmvalcore._version import __version__
+from esmvalcore.config._diagnostics import TAGS
 from esmvalcore.io.protocol import DataElement
 
 if TYPE_CHECKING:
@@ -54,33 +55,47 @@ ESMVALTOOL_PROVENANCE = get_esmvaltool_provenance()
 
 def attribute_to_authors(
     entity: prov.model.ProvEntity,
-    authors: list[dict[str, str]],
+    authors: Iterable[str],
 ) -> None:
-    """Attribute entity to authors."""
+    """Attribute entity to authors.
+
+    The author tags from ``config-references.yml`` are used as identifiers,
+    because these do not contain spaces. The author information is added as
+    attributes.
+    """
     namespace = "author"
     create_namespace(entity.bundle, namespace)
 
-    for author in authors:
-        if isinstance(author, str):
-            # This happens if the config-references.yml file is not available
-            author = {"name": author}  # noqa: PLW2901
+    for tag in authors:
+        # The section is missing if config-references.yml is not available.
+        author = (
+            TAGS.get_tag_value("authors", tag) if "authors" in TAGS else {}
+        )
         agent = entity.bundle.agent(
-            namespace + ":" + author["name"],
-            {"attribute:" + k: author[k] for k in author if k != "name"},
+            f"{namespace}:{tag}",
+            {f"attribute:{k}": v for k, v in author.items()},
         )
         entity.wasAttributedTo(agent)
 
 
 def attribute_to_projects(
     entity: prov.model.ProvEntity,
-    projects: list[str],
+    projects: Iterable[str],
 ) -> None:
-    """Attribute entity to projects."""
+    """Attribute entity to projects.
+
+    The project tags from ``config-references.yml`` are used as identifiers,
+    because these do not contain spaces. The project name is added as an
+    attribute.
+    """
     namespace = "project"
     create_namespace(entity.bundle, namespace)
 
-    for project in projects:
-        agent = entity.bundle.agent(namespace + ":" + project)
+    for tag in projects:
+        attributes = {}
+        if "projects" in TAGS:
+            attributes["attribute:name"] = TAGS.get_tag_value("projects", tag)
+        agent = entity.bundle.agent(f"{namespace}:{tag}", attributes)
         entity.wasAttributedTo(agent)
 
 
