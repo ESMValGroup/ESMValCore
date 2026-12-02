@@ -8,6 +8,7 @@ import os
 from functools import total_ordering
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from netCDF4 import Dataset
 from PIL import Image
@@ -15,6 +16,7 @@ from PIL.PngImagePlugin import PngInfo
 from prov.model import ProvDerivation, ProvDocument
 
 from esmvalcore._version import __version__
+from esmvalcore.config._diagnostics import TAGS
 from esmvalcore.io.protocol import DataElement
 
 if TYPE_CHECKING:
@@ -37,6 +39,15 @@ def create_namespace(
     provenance.add_namespace(namespace, uri=ESMVALTOOL_URI_PREFIX + namespace)
 
 
+def _local_part(name: str | Path) -> str:
+    """Percent-encode a name for use as the local part of a qualified name.
+
+    Since prov 3.3, the local part may not contain characters that PROV-N
+    cannot write, such as spaces.
+    """
+    return quote(str(name))
+
+
 def get_esmvaltool_provenance() -> prov.model.ProvActivity:
     """Create an esmvaltool run activity."""
     provenance = ProvDocument()
@@ -54,33 +65,47 @@ ESMVALTOOL_PROVENANCE = get_esmvaltool_provenance()
 
 def attribute_to_authors(
     entity: prov.model.ProvEntity,
-    authors: list[dict[str, str]],
+    authors: Iterable[str],
 ) -> None:
-    """Attribute entity to authors."""
+    """Attribute entity to authors.
+
+    The author tags from ``config-references.yml`` are used as identifiers,
+    because these do not contain spaces. The author information is added as
+    attributes.
+    """
     namespace = "author"
     create_namespace(entity.bundle, namespace)
 
-    for author in authors:
-        if isinstance(author, str):
-            # This happens if the config-references.yml file is not available
-            author = {"name": author}  # noqa: PLW2901
+    for tag in authors:
+        # The section is missing if config-references.yml is not available.
+        author = (
+            TAGS.get_tag_value("authors", tag) if "authors" in TAGS else {}
+        )
         agent = entity.bundle.agent(
-            namespace + ":" + author["name"],
-            {"attribute:" + k: author[k] for k in author if k != "name"},
+            f"{namespace}:{tag}",
+            {f"attribute:{k}": v for k, v in author.items()},
         )
         entity.wasAttributedTo(agent)
 
 
 def attribute_to_projects(
     entity: prov.model.ProvEntity,
-    projects: list[str],
+    projects: Iterable[str],
 ) -> None:
-    """Attribute entity to projects."""
+    """Attribute entity to projects.
+
+    The project tags from ``config-references.yml`` are used as identifiers,
+    because these do not contain spaces. The project name is added as an
+    attribute.
+    """
     namespace = "project"
     create_namespace(entity.bundle, namespace)
 
-    for project in projects:
-        agent = entity.bundle.agent(namespace + ":" + project)
+    for tag in projects:
+        attributes = {}
+        if "projects" in TAGS:
+            attributes["attribute:name"] = TAGS.get_tag_value("projects", tag)
+        agent = entity.bundle.agent(f"{namespace}:{tag}", attributes)
         entity.wasAttributedTo(agent)
 
 
@@ -95,7 +120,7 @@ def get_recipe_provenance(
         create_namespace(provenance, namespace)
 
     entity = provenance.entity(
-        f"recipe:{filename}",
+        f"recipe:{_local_part(filename)}",
         {
             "attribute:description": documentation.get("description", ""),
             "attribute:references": str(documentation.get("references", [])),
@@ -116,7 +141,7 @@ def get_task_provenance(
     provenance = ProvDocument()
     create_namespace(provenance, "task")
 
-    activity = provenance.activity("task:" + task.name)
+    activity = provenance.activity(f"task:{_local_part(task.name)}")
 
     trigger = recipe_entity
     provenance.update(recipe_entity.bundle)
@@ -274,7 +299,7 @@ class TrackedFile:
             if k not in ("authors", "projects")
         }
         self.entity = self.provenance.entity(  # type: ignore[attr-defined]
-            f"file:{self.prov_filename}",
+            f"file:{_local_part(self.prov_filename)}",
             attributes,
         )
 
@@ -375,7 +400,9 @@ class TrackedFile:
             self.provenance_file,
             format="xml",
         )
-        entity_uri = f"{ESMVALTOOL_URI_PREFIX}file{self.prov_filename}"
+        entity_uri = (
+            f"{ESMVALTOOL_URI_PREFIX}file{_local_part(self.prov_filename)}"
+        )
         self.entity = self.provenance.get_record(entity_uri)[0]  # type: ignore[attr-defined]
         # Find the associated activity
         for rec in self.provenance.records:  # type: ignore[attr-defined]

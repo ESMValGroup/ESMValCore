@@ -1002,7 +1002,7 @@ class Recipe:
         """Initialize the recipe provenance."""
         doc = deepcopy(raw_documentation)
 
-        TAGS.replace_tags_in_dict(doc)
+        TAGS.replace_tags_in_dict(doc, exclude=("authors", "projects"))
 
         return get_recipe_provenance(doc, self._filename)
 
