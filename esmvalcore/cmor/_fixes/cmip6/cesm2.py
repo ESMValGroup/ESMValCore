@@ -43,12 +43,18 @@ class Cl(Fix):
         dataset.variables["lev_bnds"].attributes.pop("units")
 
     @staticmethod
-    def _fix_bounds_order(dataset: ncdata.NcData) -> None:
-        """Correct the order of the bounds of ``a`` and ``b``.
+    def _fix_level_order(dataset: ncdata.NcData) -> None:
+        """Store the levels and their bounds in the order of the CMOR table.
 
-        Depending on the version of the data, the bounds are stored in reverse
-        order of the levels, the two bounds of each level are swapped, both,
-        or neither.
+        Depending on the version of the data, the bounds of ``a`` and ``b``
+        are stored in reverse order of the levels, the two bounds of each
+        level are swapped, both, or neither. The levels themselves are stored
+        either from the top or from the surface.
+
+        This puts the surface first and the two bounds of each level in
+        decreasing order, so the generic fix does not need to reverse the
+        levels. That would only swap the bounds of ``lev``, not those of
+        ``a`` and ``b``.
         """
         variables = dataset.variables
         points = np.asarray(variables["a"].data + variables["b"].data)
@@ -56,16 +62,28 @@ class Cl(Fix):
             variables["a_bnds"].data + variables["b_bnds"].data,
         )
         # The bounds of the first level should contain its point.
-        reverse_levels = not bounds[0].min() <= points[0] <= bounds[0].max()
-        if reverse_levels:
-            bounds = bounds[::-1]
-        # The bounds of each level should be in the same order as the levels.
-        swap_bounds = (points[1] > points[0]) != (bounds[0, 1] > bounds[0, 0])
-        for var_name in ("a_bnds", "b_bnds"):
-            var = variables[var_name]
-            if reverse_levels:
+        reverse_bounds = not bounds[0].min() <= points[0] <= bounds[0].max()
+        if reverse_bounds:
+            for var_name in ("a_bnds", "b_bnds"):
+                var = variables[var_name]
                 var.data = var.data[::-1, :]
-            if swap_bounds:
+            bounds = bounds[::-1]
+        # The surface, where a + b is largest, should be the first level.
+        if points[0] < points[1]:
+            for var in variables.values():
+                if "lev" in var.dimensions:
+                    var.data = var.data[
+                        tuple(
+                            slice(None, None, -1)
+                            if dim == "lev"
+                            else slice(None)
+                            for dim in var.dimensions
+                        )
+                    ]
+        # The two bounds of each level should be in decreasing order.
+        if bounds[0, 0] < bounds[0, 1]:
+            for var_name in ("a_bnds", "b_bnds"):
+                var = variables[var_name]
                 var.data = var.data[:, ::-1]
 
     def fix_file(
@@ -107,7 +125,7 @@ class Cl(Fix):
             },
         )
         self._fix_formula_terms(dataset)
-        self._fix_bounds_order(dataset)
+        self._fix_level_order(dataset)
 
         # Correct lev and lev_bnds data
         lev = dataset.variables["lev"]
