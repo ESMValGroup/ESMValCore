@@ -1,9 +1,11 @@
+from urllib.parse import quote
+
 from prov.constants import PROV_ATTR_GENERATED_ENTITY, PROV_ATTR_USED_ENTITY
 from prov.model import ProvDerivation
 
 
 def get_file_record(prov, filename):
-    records = prov.get_record(f"file:{filename}")
+    records = prov.get_record(f"file:{quote(str(filename))}")
     assert records
     return records[0]
 

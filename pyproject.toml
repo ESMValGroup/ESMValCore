@@ -109,7 +109,7 @@ addopts = [
     "--cov-report=html:test-reports/coverage_html",
     "--html=test-reports/report.html",
 ]
-env = {MPLBACKEND = "Agg"}
+env = ["MPLBACKEND=Agg"]
 filterwarnings = [
     "ignore:Do not instantiate `Config` objects directly:UserWarning"
 ]
