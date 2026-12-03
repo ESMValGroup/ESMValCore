@@ -17,7 +17,6 @@ classifiers = [
     "Natural Language :: English",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
@@ -75,7 +74,7 @@ description = "A community tool for pre-processing data from Earth system models
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 name = "ESMValCore"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 
 [project.scripts]
 esmvaltool = "esmvalcore._main:run"
@@ -243,7 +242,7 @@ prov-core = "*"
 psutil = "*"
 py-cordex = "*"
 pybtex = "*"
-python = ">=3.12"
+python = ">=3.13"
 python-stratify = ">=0.3"
 pyyaml = "*"
 requests = "*"
@@ -265,7 +264,6 @@ ESMValCore = { path = ".", editable = true }
 default = { features = ["dev", "doc", "test"], solve-group = "default" }
 esmvalcore = { solve-group = "default" }
 # Environments for running tests with specific Python versions.
-test-py312 = { features = ["py312", "test"], solve-group = "py312" }
 test-py313 = { features = ["py313", "test"], solve-group = "py313" }
 test-py314 = { features = ["py314", "test"], solve-group = "py314" }
 test-py315 = { features = ["py315", "test"], solve-group = "default" }
@@ -303,10 +301,6 @@ test-r = { features = ["test-r"], solve-group = "test-r" }
 "jupyterlab" = "*"
 "pre-commit" = "*"
 "py-spy" = "*"
-
-# Feature for running tests with Python 3.12.
-[tool.pixi.feature.py312.dependencies]
-"python" = "3.12.*"
 
 # Feature for running tests with Python 3.13.
 [tool.pixi.feature.py313.dependencies]
