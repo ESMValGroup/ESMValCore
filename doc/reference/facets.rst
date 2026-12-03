@@ -182,6 +182,8 @@ CORDEX-CMIP6
 ------------
 
 `Official CORDEX-CMIP6 facets <https://doi.org/10.5281/zenodo.10961068>`__.
+The table below lists the facets used by intake-esgf.
+The legacy ESGF search uses ``domain`` instead of ``domain_id``.
 
 +----------------------+---------------------------+
 | ESMValCore facet     | ESGF facet                |
