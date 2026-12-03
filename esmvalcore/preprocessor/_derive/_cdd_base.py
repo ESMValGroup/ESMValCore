@@ -55,15 +55,19 @@ class DerivedVariableBaseCDD(DerivedVariableBase):
         )
 
         # Aggregate daily values into monthly sums
+        iris.coord_categorisation.add_year(
+            tas_cube, "time", name="year"
+        )
         iris.coord_categorisation.add_month(
             tas_cube, "time", name="month"
         )
         monthly_cdd = tas_cube.aggregated_by(
-            "month", iris.analysis.SUM
+            ["year", "month"], iris.analysis.SUM
         )
 
         # Clean up
         monthly_cdd.remove_coord("month")
+        monthly_cdd.remove_coord("year")
         monthly_cdd.units = "degC day"
         monthly_cdd.standard_name = None
         monthly_cdd.long_name = (
