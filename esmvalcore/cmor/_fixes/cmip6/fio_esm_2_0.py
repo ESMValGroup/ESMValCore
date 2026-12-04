@@ -2,7 +2,6 @@
 
 import numpy as np
 from iris.util import promote_aux_coord_to_dim_coord
-from loguru import logger
 
 from esmvalcore.cmor._fixes.common import OceanFixGrid
 from esmvalcore.cmor._fixes.fix import Fix
@@ -30,12 +29,6 @@ class Omon(Fix):
             cubes,
             decimals=6,
             coord_names=["longitude", "latitude"],
-        )
-        logger.warning(
-            "Using 'area_weighted' regridder scheme in Omon variables "
-            "for dataset {} causes discontinuities in the longitude "
-            "coordinate.",
-            self.extra_facets["dataset"],
         )
         return cubes
 

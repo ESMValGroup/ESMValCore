@@ -1,7 +1,6 @@
 """Fixes for IITM-ESM model."""
 
 import numpy as np
-from loguru import logger
 
 from esmvalcore.cmor._fixes.common import OceanFixGrid
 from esmvalcore.cmor._fixes.fix import Fix
@@ -33,10 +32,4 @@ class AllVars(Fix):
             bounds = get_time_bounds(time, freq)
             if np.any(bounds != time.bounds):
                 time.bounds = bounds
-        logger.warning(
-            "Using 'area_weighted' regridder scheme in Omon variables "
-            "for dataset {} causes discontinuities in the longitude "
-            "coordinate.",
-            self.extra_facets["dataset"],
-        )
         return cubes

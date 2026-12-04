@@ -86,7 +86,7 @@ class DerivedVariable(DerivedVariableBase):
             if all(
                 clwvi_cube.attributes.get(k) == v for k, v in dataset.items()
             ):
-                logger.info(
+                logger.debug(
                     "Assuming that variable clwvi from {} contains only liquid water",
                     ", ".join(f"{k}={v}" for k, v in dataset.items()),
                 )
