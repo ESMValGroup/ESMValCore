@@ -1,6 +1,10 @@
 """Tests for logging config submodule."""
 
 import logging
+import multiprocessing
+import os
+import pickle
+import queue
 import re
 import subprocess
 import sys
@@ -16,6 +20,10 @@ from esmvalcore.config._logging import (
     _has_name,
     _InterceptHandler,
     _is_external_warning,
+    _log_from_dict,
+    _log_messages_from,
+    _send_logs_to,
+    _to_dict,
     configure_logging,
 )
 from esmvalcore.exceptions import ESMValCoreUserWarning
@@ -232,3 +240,69 @@ def test_colored_message_without_terminal(tmp_path, capsys):
     main_log = (tmp_path / "main_log.txt").read_text(encoding="utf-8")
     assert main_log.endswith(" INFO    Creating task a<b>/c{}\n")
     assert capsys.readouterr().out == main_log
+
+
+def test_log_from_dict():
+    """Test that a message sent to another process is logged unchanged."""
+    messages = []
+    handler_id = logger.add(messages.append, level=0, format="{message}")
+    named = logger.patch(lambda r: r.update(name="esmvalcore.test"))
+    try:
+        # A value that cannot be pickled is sent as a string.
+        with logger.contextualize(task="diag/variable", value=lambda: None):
+            # A level that is not known to loguru in the receiving process.
+            named.log(5, "message")
+        sent = _to_dict(messages.pop())
+        pickle.dumps(sent)
+        sent["process"] = [1234, "Worker"]
+        _log_from_dict(sent)
+    finally:
+        logger.remove(handler_id)
+    record = messages.pop().record
+    assert record["name"] == "esmvalcore.test"
+    assert record["function"] == "test_log_from_dict"
+    assert record["line"] == sent["line"]
+    assert record["level"].no == 5
+    assert record["process"].id == 1234
+    assert record["process"].name == "Worker"
+    assert record["extra"]["task"] == "diag/variable"
+    assert record["extra"]["value"].startswith("<function ")
+    assert record["message"] == "message"
+
+
+def test_send_logs_to_in_main_process():
+    """Test that the main process keeps logging itself."""
+    log_queue: queue.Queue = queue.Queue()
+    _send_logs_to(log_queue, os.getpid())
+    logger.patch(lambda r: r.update(name="esmvalcore.test")).info("message")
+    assert log_queue.empty()
+
+
+@pytest.mark.parametrize("start_method", ["spawn", "fork"])
+def test_worker_process_messages_logged(tmp_path, start_method):
+    """Test that only the main process writes messages to the log files."""
+    configure_logging(output_dir=tmp_path, console_log_level="info")
+    context = multiprocessing.get_context(start_method)
+    with context.Manager() as manager:
+        log_queue = manager.Queue()
+        with (
+            _log_messages_from(log_queue),
+            context.Pool(
+                processes=1,
+                initializer=_send_logs_to,
+                initargs=(log_queue, os.getpid()),
+            ) as pool,
+        ):
+            pid = pool.apply(os.getpid)
+            # Log a message using the standard library, because a loguru
+            # logger cannot be sent to the worker process.
+            pool.apply(
+                logging.getLogger("esmvalcore.test").warning,
+                ("warning from %s", "worker"),
+            )
+    configure_logging()  # Close the log files.
+    main_log = (tmp_path / "main_log.txt").read_text(encoding="utf-8")
+    debug_log = (tmp_path / "main_log_debug.txt").read_text(encoding="utf-8")
+    assert pid != os.getpid()
+    assert main_log.count("warning from worker") == 1
+    assert debug_log.count(f"[{pid}] WARNING esmvalcore.test:") == 1

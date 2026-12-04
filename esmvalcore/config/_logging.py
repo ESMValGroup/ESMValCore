@@ -7,7 +7,9 @@ import contextvars
 import datetime as dt
 import inspect
 import logging
+import os
 import sys
+import threading
 import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,10 +19,11 @@ from loguru import logger
 import esmvalcore.exceptions
 
 if TYPE_CHECKING:
-    import os
+    import queue
     from collections.abc import Generator, Iterable
+    from typing import Any
 
-    from loguru import Record
+    from loguru import Message, Record
 
 _WARNINGS_SHOWN_IN_MAIN_LOG = [
     cls.__name__
@@ -232,6 +235,94 @@ def _capture_external_messages() -> None:
     """Send messages from the standard library and warnings to loguru."""
     logging.basicConfig(handlers=[_InterceptHandler()], level=0, force=True)
     warnings.showwarning = _log_warning
+
+
+def _to_dict(message: Message) -> dict[str, Any]:
+    """Convert a log message to a dict that can be sent to another process.
+
+    The message includes the traceback if there is an exception.
+    """
+    record = message.record
+    return {
+        "name": record["name"],
+        "function": record["function"],
+        "line": record["line"],
+        "level": record["level"].name,
+        "level_no": record["level"].no,
+        "process": [record["process"].id, record["process"].name],
+        # Convert the values to strings, so they can always be sent.
+        "extra": {k: str(v) for k, v in record["extra"].items()},
+        "message": str(message).rstrip("\n"),
+    }
+
+
+def _log_from_dict(msg: dict[str, Any]) -> None:
+    """Log a message received from another process, see :func:`_to_dict`."""
+    level: str | int = msg["level"]
+    try:
+        logger.level(level)
+    except ValueError:
+        # The level was not added to loguru in this process.
+        level = msg["level_no"]
+
+    def patch(record: Record) -> None:
+        record.update(
+            name=msg["name"],
+            function=msg["function"],
+            line=msg["line"],
+            process=type(record["process"])(*msg["process"]),
+        )
+        record["extra"].update(msg["extra"])
+
+    logger.patch(patch).log(level, msg["message"])
+
+
+def _send_logs_to(log_queue: queue.Queue, main_pid: int) -> None:
+    """Send log messages to `log_queue`, to be logged by the main process.
+
+    This is used to initialize worker processes, so only the main process
+    writes to the log files. Writing to the same file from several processes
+    is not safe on network file systems.
+    """
+    if os.getpid() == main_pid:
+        # The worker runs in the main process, e.g. in a thread pool.
+        return
+    # Remove the handlers inherited from the main process, if any.
+    logger.remove()
+    handler_id = logger.add(
+        lambda message: log_queue.put(_to_dict(message)),
+        level="DEBUG",
+        format="{message}",
+        filter=_debug_log_filter,
+        backtrace=False,
+        diagnose=False,
+    )
+    # Prevent the experimental API from adding a console handler.
+    _HANDLER_IDS[:] = [handler_id]
+    logger.enable("esmvalcore")
+    _capture_external_messages()
+
+
+def _log_all_from(log_queue: queue.Queue) -> None:
+    """Log the messages from `log_queue` until it receives `None`."""
+    while (msg := log_queue.get()) is not None:
+        _log_from_dict(msg)
+
+
+@contextlib.contextmanager
+def _log_messages_from(log_queue: queue.Queue) -> Generator[None]:
+    """Log the messages that other processes put on `log_queue`."""
+    thread = threading.Thread(
+        target=_log_all_from,
+        args=(log_queue,),
+        daemon=True,
+    )
+    thread.start()
+    try:
+        yield
+    finally:
+        log_queue.put(None)
+        thread.join()
 
 
 def configure_logging(

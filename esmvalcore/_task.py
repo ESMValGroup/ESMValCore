@@ -32,7 +32,11 @@ from esmvalcore._citation import _write_citation_files
 from esmvalcore._provenance import TrackedFile, get_task_provenance
 from esmvalcore.config._dask import get_distributed_client
 from esmvalcore.config._diagnostics import DIAGNOSTICS, TAGS
-from esmvalcore.config._logging import _log_task, configure_logging
+from esmvalcore.config._logging import (
+    _log_messages_from,
+    _log_task,
+    _send_logs_to,
+)
 
 if TYPE_CHECKING:
     from esmvalcore.config import Session
@@ -948,15 +952,19 @@ class TaskSet(set):
             scheduler_lock = (
                 None if scheduler_address is None else manager.Lock()
             )
+            # Send the log messages from the worker processes to this process,
+            # so only this process writes to the log files. A managed queue
+            # is used because, unlike `multiprocessing.Queue`, it does not
+            # lose messages when the pool terminates the worker processes.
+            log_queue = manager.Queue()
 
             with (
+                _log_messages_from(log_queue),
                 dask.config.set(dask_config),
                 multiprocessing.Pool(
                     processes=max_parallel_tasks,
-                    # Worker processes do not inherit the log configuration
-                    # when using the "spawn" or "forkserver" start methods.
-                    initializer=configure_logging,
-                    initargs=(session.run_dir, session["log_level"]),
+                    initializer=_send_logs_to,
+                    initargs=(log_queue, os.getpid()),
                 ) as pool,
             ):
                 while scheduled or running:

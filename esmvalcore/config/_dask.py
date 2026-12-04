@@ -14,7 +14,11 @@ import xarray as xr
 from distributed import Client, WorkerPlugin
 from loguru import logger
 
-from esmvalcore.config._logging import _debug_log_filter
+from esmvalcore.config._logging import (
+    _debug_log_filter,
+    _log_from_dict,
+    _to_dict,
+)
 from esmvalcore.exceptions import InvalidConfigParameter
 
 if TYPE_CHECKING:
@@ -115,30 +119,12 @@ _WORKER_LOG_TOPIC = "esmvalcore-log"
 
 def _send_to_client(worker: Worker, message: Message) -> None:
     """Send a log message from a Dask worker to the client."""
-    record = message.record
-    worker.log_event(
-        _WORKER_LOG_TOPIC,
-        {
-            "name": record["name"],
-            "level": record["level"].name,
-            "line": record["line"],
-            "function": record["function"],
-            # The message includes the traceback if there is an exception.
-            "message": str(message).rstrip("\n"),
-        },
-    )
+    worker.log_event(_WORKER_LOG_TOPIC, _to_dict(message))
 
 
 def _log_worker_message(event: tuple[float, dict[str, Any]]) -> None:
     """Log a message received from a Dask worker."""
-    _, msg = event
-    logger.patch(
-        lambda r: r.update(
-            name=msg["name"],
-            line=msg["line"],
-            function=msg["function"],
-        ),
-    ).log(msg["level"], msg["message"])
+    _log_from_dict(event[1])
 
 
 class _ForwardLogsPlugin(WorkerPlugin):
