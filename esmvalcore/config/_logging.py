@@ -234,7 +234,6 @@ def _add_log_files(
 
 def _capture_external_messages() -> None:
     """Send messages from the standard library and warnings to loguru."""
-    logger.enable("esmvalcore")
     logging.basicConfig(handlers=[_InterceptHandler()], level=0, force=True)
     warnings.showwarning = _log_warning
 
@@ -285,6 +284,7 @@ def configure_logging(
         log_files = _add_log_files(output_dir)
         _HANDLER_IDS.extend(log_files.values())
 
+    logger.enable("esmvalcore")
     _capture_external_messages()
 
     return list(log_files)

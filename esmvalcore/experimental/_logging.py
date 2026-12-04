@@ -42,6 +42,7 @@ def _log_to_stdout() -> None:
         diagnose=False,
     )
     _HANDLER_IDS.append(handler_id)
+    logger.enable("esmvalcore")
     _capture_external_messages()
 
 
