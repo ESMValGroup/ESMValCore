@@ -54,8 +54,8 @@ def log_to_dir(drc: Path) -> Generator[None]:
     running a recipe. Messages will be printed to the console, as well as
     the specified directory. The log files are closed at the end of the block.
 
-    Messages will be logged to `<drc>/main_log.txt` and
-    `<drc>/main_log_debug.txt`.
+    Messages will be logged to `<drc>/main_log.txt`,
+    `<drc>/main_log_debug.txt`, and `<drc>/cmor_log.txt`.
 
     .. code-block python
 
@@ -68,7 +68,7 @@ def log_to_dir(drc: Path) -> Generator[None]:
         Location where the logs should be stored.
     """
     drc.mkdir(parents=True, exist_ok=True)
-    handlers = _add_log_files(drc, ["main_log.txt", "main_log_debug.txt"])
+    handlers = _add_log_files(drc)
     try:
         yield
     finally:

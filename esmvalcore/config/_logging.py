@@ -202,10 +202,7 @@ def _log_warning(
     ).warning(text.rstrip())
 
 
-def _add_log_files(
-    output_dir: os.PathLike | str,
-    filenames: Iterable[str] = _LOG_FILES,
-) -> dict[str, int]:
+def _add_log_files(output_dir: os.PathLike | str) -> dict[str, int]:
     """Add handlers that write to log files in `output_dir`.
 
     Returns
@@ -214,8 +211,7 @@ def _add_log_files(
         A mapping from the path of each log file to its handler id.
     """
     handlers = {}
-    for filename in filenames:
-        level, fmt, filter_ = _LOG_FILES[filename]
+    for filename, (level, fmt, filter_) in _LOG_FILES.items():
         # Only show variable values in tracebacks in the debug log.
         diagnose = level == "DEBUG"
         path = str(Path(output_dir) / filename)

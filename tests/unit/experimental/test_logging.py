@@ -24,7 +24,7 @@ def test_log_to_dir(tmp_path):
     assert "info inside" in debug_log
     assert "debug inside" in debug_log
     assert "info after" not in main_log + debug_log
-    assert not (tmp_path / "run" / "cmor_log.txt").exists()
+    assert (tmp_path / "run" / "cmor_log.txt").exists()
 
 
 @pytest.fixture
