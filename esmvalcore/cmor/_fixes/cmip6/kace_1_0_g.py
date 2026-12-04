@@ -2,15 +2,9 @@
 
 import numpy as np
 
-from esmvalcore.cmor._fixes.common import ClFixHybridHeightCoord, OceanFixGrid
+from esmvalcore.cmor._fixes.common import OceanFixGrid
 from esmvalcore.cmor._fixes.fix import Fix
 from esmvalcore.cmor.fixes import get_time_bounds
-
-Cl = ClFixHybridHeightCoord
-
-Cli = ClFixHybridHeightCoord
-
-Clw = ClFixHybridHeightCoord
 
 Tos = OceanFixGrid
 

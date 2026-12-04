@@ -767,7 +767,10 @@ class DiagnosticTask(BaseTask):
                         self.name,
                     )
 
-            TAGS.replace_tags_in_dict(attributes)
+            TAGS.replace_tags_in_dict(
+                attributes,
+                exclude=("authors", "projects"),
+            )
 
             product = TrackedFile(Path(filename), attributes, ancestors)
             product.initialize_provenance(self.activity)
