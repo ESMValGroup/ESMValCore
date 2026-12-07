@@ -86,7 +86,10 @@ passed to the corresponding :class:`iris.analysis.Aggregator` object.
 Some operators support weights for some preprocessors (see following table),
 which are used by default.
 The following operators are currently fully supported; other operators might be
-supported too if proper keyword arguments are specified:
+supported too if proper keyword arguments are specified. E. g. the `operator`
+``count`` corresponding to :const:`iris.analysis.COUNT` (not weighted) can be
+called with the additional keywords `above_threshold` or `below_threshold`
+specifying a threshold value whose exceedances should be counted.
 
 .. _supported_stat_operator:
 
