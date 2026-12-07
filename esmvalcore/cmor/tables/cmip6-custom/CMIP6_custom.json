@@ -608,6 +608,18 @@
             "type": "real",
             "units": "K"
         },
+        "heatindex": {
+            "cell_measures": "area: areacella",
+            "cell_methods": "time: mean",
+            "dimensions": "longitude latitude time",
+            "frequency": "day",
+            "long_name": "Heat index",
+            "modeling_realm": "atmos",
+            "out_name": "heatindex",
+            "standard_name": "",
+            "type": "real",
+            "units": "degC day"
+        },
         "hfns": {
             "cell_measures": "area: areacella",
             "cell_methods": "time: mean",
