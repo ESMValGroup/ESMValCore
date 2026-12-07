@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import operator
 from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
@@ -881,6 +882,26 @@ def test_update_regrid_time():
     settings = {"regrid_time": {}}
     _recipe._update_regrid_time(dataset, settings)
     assert settings == {"regrid_time": {"frequency": "mon"}}
+
+
+def test_update_count():
+    """Test `_update_count."""
+    settings1 = {
+        "annual_statistics": {"operator": "count", "above_threshold": 40},
+    }
+    settings2 = {
+        "annual_statistics": {"operator": "count", "below_threshold": 0},
+    }
+    _recipe._update_count(settings1)
+    _recipe._update_count(settings2)
+    function1 = settings1["annual_statistics"]["function"]
+    function2 = settings2["annual_statistics"]["function"]
+    assert function1.func is operator.lt
+    assert function2.func is operator.gt
+    assert function1.args == (40,)
+    assert function2.args == (0,)
+    assert function1.keywords == {}
+    assert function2.keywords == {}
 
 
 def test_select_dataset_fails():
