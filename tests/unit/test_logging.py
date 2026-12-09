@@ -85,6 +85,24 @@ def test_log_files_content(tmp_path: Path) -> None:
     assert cmor_log.strip().endswith(" c")
 
 
+def test_configure_logging_keeps_root_logger(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test that other handlers and the level of the root logger are kept."""
+    root = logging.getLogger()
+    other_handler = logging.NullHandler()
+    monkeypatch.setattr(root, "handlers", [other_handler])
+    monkeypatch.setattr(root, "level", logging.WARNING)
+    configure_logging()
+    configure_logging()
+    assert root.handlers[0] is other_handler
+    assert len(root.handlers) == 2
+    assert isinstance(root.handlers[1], _InterceptHandler)
+    assert root.level == logging.WARNING
+    assert not logging.getLogger("other").isEnabledFor(logging.DEBUG)
+    assert logging.getLogger("esmvaltool.test").isEnabledFor(logging.DEBUG)
+
+
 def test_intercept_handler_unknown_level() -> None:
     """Test that records with a level unknown to loguru are forwarded."""
     records: list[loguru.Message] = []

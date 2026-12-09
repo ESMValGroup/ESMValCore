@@ -234,12 +234,6 @@ def _add_log_files(output_dir: os.PathLike | str) -> dict[str, int]:
     return handlers
 
 
-def _capture_external_messages() -> None:
-    """Send messages from the standard library and warnings to loguru."""
-    logging.basicConfig(handlers=[_InterceptHandler()], level=0, force=True)
-    warnings.showwarning = _log_warning
-
-
 def _is_enabled(name: str) -> bool:
     """Check if messages from module `name` are enabled in loguru.
 
@@ -391,6 +385,17 @@ def configure_logging(
     _HANDLER_IDS.extend(handler_ids)
 
     logger.enable("esmvalcore")
-    _capture_external_messages()
+
+    # Send messages from the standard library and warnings to loguru. Keep
+    # the level of the root logger, so packages that are not ours do not
+    # create debug messages that the filters of our handlers would discard.
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if isinstance(handler, _InterceptHandler):
+            root.removeHandler(handler)
+    root.addHandler(_InterceptHandler())
+    for name in _OUR_NAMES:
+        logging.getLogger(name).setLevel(logging.DEBUG)
+    warnings.showwarning = _log_warning
 
     return log_files
