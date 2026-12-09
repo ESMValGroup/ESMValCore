@@ -33,6 +33,9 @@ class DerivedVariable(DerivedVariableBase):
     def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
         project = facets["project"]
+        print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+        print(project)
+        print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
         if project == "CMIP7":
             return [
                 {

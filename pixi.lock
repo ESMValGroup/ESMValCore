@@ -22412,3 +22412,4 @@ packages:
   - yamale
   - zarr>3
   requires_python: '>=3.12'
+
