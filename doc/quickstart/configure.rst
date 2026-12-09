@@ -674,6 +674,9 @@ Available options:
 |                               | negative value disables any progress   |                             |                                        |
 |                               | reporting. A progress bar is only      |                             |                                        |
 |                               | shown if ``max_parallel_tasks: 1``.    |                             |                                        |
+|                               | Progress is only reported if           |                             |                                        |
+|                               | ``log_level`` is ``debug`` or          |                             |                                        |
+|                               | ``info``.                              |                             |                                        |
 +-------------------------------+----------------------------------------+-----------------------------+----------------------------------------+
 
 

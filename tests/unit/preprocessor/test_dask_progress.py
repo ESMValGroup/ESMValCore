@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from esmvalcore.config import Session
 
 
+@pytest.mark.parametrize("log_level", ["info", "warning"])
 @pytest.mark.parametrize("use_distributed", [False, True])
 @pytest.mark.parametrize("interval", [-1, 0.0, 0.2])
 def test_compute_with_progress(
@@ -27,13 +28,14 @@ def test_compute_with_progress(
     session: Session,
     use_distributed: bool,
     interval: float,
+    log_level: str,
 ) -> None:
     if use_distributed:
         client = distributed.Client(n_workers=1, threads_per_worker=1)
     else:
         client = None
 
-    session["log_level"] = "INFO"
+    session["log_level"] = log_level
     session["max_parallel_tasks"] = 1
     session["logging"]["log_progress_interval"] = (
         f"{interval}s" if interval > 0 else interval
@@ -51,7 +53,7 @@ def test_compute_with_progress(
     )
     progressbar = capsys.readouterr().out
     print(progressbar)
-    if interval < 0.0:
+    if interval < 0.0 or log_level == "warning":
         assert not progressbar
     else:
         assert "100%" in progressbar

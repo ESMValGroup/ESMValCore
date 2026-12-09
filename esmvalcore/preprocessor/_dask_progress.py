@@ -224,6 +224,9 @@ def _compute_with_progress(
     if session["max_parallel_tasks"] != 1 and log_progress_interval == 0.0:
         # Enable progress logging if `max_parallel_tasks` > 1 to avoid clutter.
         log_progress_interval = 10.0
+    if logger.level(session["log_level"].upper()).no > logger.level("INFO").no:
+        # The progress is reported at the INFO level, so do not show it.
+        log_progress_interval = -1.0
 
     # There are three possible options, depending on the value of
     # CFG["log_progress_interval"]:
