@@ -22438,7 +22438,7 @@ packages:
   - iris-grib>=0.20.0
   - isodate>=0.7.0
   - jinja2
-  - loguru
+  - loguru>=0.8.0
   - nc-time-axis
   - ncdata>=0.4
   - nested-lookup

@@ -48,7 +48,7 @@ dependencies = [
     "iris-grib>=0.20.0",  # github.com/ESMValGroup/ESMValCore/issues/2535
     "isodate>=0.7.0",
     "jinja2",
-    "loguru",
+    "loguru>=0.8.0",  # NO_COLOR support
     "nc-time-axis",  # needed by iris.plot
     "ncdata>=0.4",
     "nested-lookup",
@@ -230,7 +230,7 @@ iris-grib = ">=0.20.0"
 isodate = ">=0.7.0"
 jinja2 = "*"
 libnetcdf = "!=4.9.1"
-loguru = "*"
+loguru = ">=0.8.0"  # NO_COLOR support
 lxml = "*"  # Used by the `prov` library to serialize provenance to XML.
 nc-time-axis = "*"
 ncdata = ">=0.4"
