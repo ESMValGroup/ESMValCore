@@ -155,7 +155,7 @@ class Recipe:
         if task:
             session["diagnostics"] = task
 
-        with log_to_dir(session.run_dir):
+        with log_to_dir(session.run_dir, session["log_level"]):
             self._engine = self._load(session=session)
             self._engine.run()
 

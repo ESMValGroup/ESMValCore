@@ -1,8 +1,11 @@
 """Tests for :mod:`esmvalcore.experimental._logging`."""
 
+import re
+
 import pytest
 from loguru import logger
 
+from esmvalcore.config import CFG
 from esmvalcore.config._logging import _HANDLER_IDS, configure_logging
 from esmvalcore.experimental._logging import _log_to_stdout, log_to_dir
 
@@ -47,3 +50,40 @@ def test_log_to_stdout_once(capsys, experimental_first):
         _log_to_stdout()
     logger.patch(lambda r: r.update(name="esmvalcore.test")).info("message")
     assert capsys.readouterr().out.count("message") == 1
+
+
+@pytest.mark.usefixtures("unconfigured_logging")
+def test_log_to_stdout_console_format(monkeypatch, capsys):
+    """Test that messages look like those of the ``esmvaltool`` command."""
+    monkeypatch.setitem(CFG, "log_level", "warning")
+    _log_to_stdout()
+    named = logger.patch(lambda r: r.update(name="esmvalcore.test"))
+    named.info("info")
+    named.warning("warning")
+    assert re.fullmatch(
+        r"\d\d:\d\d:\d\d WARNING warning\n",
+        capsys.readouterr().out,
+    )
+
+
+@pytest.mark.parametrize("console_log_level", [None, "debug"])
+def test_log_to_dir_console_log_level(
+    monkeypatch,
+    tmp_path,
+    capsys,
+    console_log_level,
+):
+    """Test the console log level inside and after the block."""
+    monkeypatch.setitem(CFG, "log_level", "warning")
+    configure_logging(console_log_level="info")
+    named = logger.patch(lambda r: r.update(name="esmvalcore.test"))
+    with log_to_dir(tmp_path, console_log_level=console_log_level):
+        named.debug("debug inside")
+        named.info("info inside")
+    named.info("info after")
+    named.warning("warning after")
+    out = capsys.readouterr().out
+    assert ("debug inside" in out) is (console_log_level == "debug")
+    assert ("info inside" in out) is (console_log_level == "debug")
+    assert "info after" not in out
+    assert "warning after" in out
