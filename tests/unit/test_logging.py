@@ -8,6 +8,7 @@ import sys
 import textwrap
 import warnings
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from loguru import logger
@@ -23,6 +24,9 @@ from esmvalcore.config._logging import (
     temporary_logging,
 )
 from esmvalcore.exceptions import ESMValCoreUserWarning
+
+if TYPE_CHECKING:
+    import loguru
 
 
 @pytest.mark.parametrize("level", [None, "INFO", "DEBUG"])
@@ -48,7 +52,7 @@ def test_logging_log_level_invalid():
         configure_logging(console_log_level="FAIL")
 
 
-def test_log_files_content(tmp_path):
+def test_log_files_content(tmp_path: Path) -> None:
     """Test that messages end up in the right log files."""
     configure_logging(output_dir=tmp_path, console_log_level="info")
     logger.patch(lambda r: r.update(name="esmvalcore.test")).info("ours")
@@ -81,9 +85,9 @@ def test_log_files_content(tmp_path):
     assert cmor_log.strip().endswith(" c")
 
 
-def test_intercept_handler_unknown_level():
+def test_intercept_handler_unknown_level() -> None:
     """Test that records with a level unknown to loguru are forwarded."""
-    records = []
+    records: list[loguru.Message] = []
     handler_id = logger.add(records.append, level=0)
     record = logging.LogRecord(
         name="esmvalcore.test",
@@ -119,7 +123,7 @@ def test_intercept_handler_unknown_level():
         (["a.b.cd"], False),
     ],
 )
-def test_has_name(names, output):
+def test_has_name(names: list[str], output: bool) -> None:
     """Test `_has_name`."""
     assert _has_name({"name": "a.b.c"}, names) is output
 
@@ -135,7 +139,7 @@ def test_has_name(names, output):
         ("py.warnings", "1: MissingConfigParameter: warning", False),
     ],
 )
-def test_is_external_warning(name, msg, output):
+def test_is_external_warning(name: str, msg: str, output: bool) -> None:
     """Test `_is_external_warning`."""
     assert _is_external_warning({"name": name, "message": msg}) is output
 
@@ -152,7 +156,7 @@ def test_warnings_shown_in_main_log():
     assert set(_WARNINGS_SHOWN_IN_MAIN_LOG) == expected_warnings
 
 
-def test_no_messages_until_configured(tmp_path):
+def test_no_messages_until_configured(tmp_path: Path) -> None:
     """Test that the package does not log anything until configured."""
     code = textwrap.dedent(
         f"""
@@ -174,7 +178,10 @@ def test_no_messages_until_configured(tmp_path):
     assert "after.ncl" in result.stdout
 
 
-def test_main_log_same_as_console(tmp_path, capsys):
+def test_main_log_same_as_console(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Test that the main log file looks the same as the console output."""
     configure_logging(output_dir=tmp_path, console_log_level="info")
     logger.patch(lambda r: r.update(name="esmvalcore.test")).info("message")
@@ -188,7 +195,9 @@ def test_main_log_same_as_console(tmp_path, capsys):
     assert console == main_log
 
 
-def test_console_format_task_and_indent(capsys):
+def test_console_format_task_and_indent(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Test that the task is shown and continuation lines are indented."""
     configure_logging(console_log_level="info")
     named = logger.patch(lambda r: r.update(name="esmvalcore.test"))
@@ -211,7 +220,7 @@ def test_console_format_task_and_indent(capsys):
     ]
 
 
-def test_debug_log_task(tmp_path):
+def test_debug_log_task(tmp_path: Path) -> None:
     """Test that the debug log shows the task like the main log."""
     configure_logging(output_dir=tmp_path, console_log_level="info")
     named = logger.patch(lambda r: r.update(name="esmvalcore.test"))
@@ -225,7 +234,10 @@ def test_debug_log_task(tmp_path):
     assert re.search(r":\d+ without task$", lines[1])
 
 
-def test_colored_message_without_terminal(tmp_path, capsys):
+def test_colored_message_without_terminal(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """Test that color markup in messages is removed without a terminal."""
     configure_logging(output_dir=tmp_path, console_log_level="info")
     logger.patch(lambda r: r.update(name="esmvalcore.test")).opt(

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def test_log_to_dir(tmp_path):
+def test_log_to_dir(tmp_path: Path) -> None:
     """Test that messages are logged to files only inside the block."""
     named = logger.patch(lambda r: r.update(name="esmvalcore.test"))
     with log_to_dir(tmp_path / "run"):
