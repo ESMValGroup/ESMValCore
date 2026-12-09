@@ -14,6 +14,7 @@ from loguru import logger
 
 from esmvalcore.config._logging import (
     _WARNINGS_SHOWN_IN_MAIN_LOG,
+    _console_level,
     _has_name,
     _InterceptHandler,
     _is_enabled,
@@ -355,6 +356,20 @@ def test_temporary_logging_restores_configuration(tmp_path: Path) -> None:
     # The default loguru handler is removed inside the block only.
     assert "loguru inside" not in result.stderr
     assert "loguru after" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("console_log_level", "expected"),
+    [
+        (None, "INFO"),
+        ("debug", "DEBUG"),
+        ("warn", "WARNING"),
+        ("fatal", "CRITICAL"),
+    ],
+)
+def test_console_level(console_log_level: str | None, expected: str) -> None:
+    """Test that the level names of the standard library are accepted."""
+    assert _console_level(console_log_level) == expected
 
 
 def test_temporary_logging_stdlib_debug(tmp_path: Path) -> None:

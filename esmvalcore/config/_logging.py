@@ -251,9 +251,15 @@ def _is_enabled(name: str) -> bool:
     return True
 
 
+_LEVEL_ALIASES = {"WARN": "WARNING", "FATAL": "CRITICAL"}
+"""Level names of the standard library :mod:`logging` module that loguru
+does not know."""
+
+
 def _console_level(console_log_level: str | None) -> str:
     """Get the console log level, raising a ValueError if it is unknown."""
     level = "INFO" if console_log_level is None else console_log_level.upper()
+    level = _LEVEL_ALIASES.get(level, level)
     logger.level(level)
     return level
 
