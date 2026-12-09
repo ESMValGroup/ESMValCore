@@ -807,6 +807,3 @@ def run():
         ):
             logger.opt(colors=True).info(_color_links(line))
         sys.exit(1)
-    finally:
-        # Wait until all queued log messages have been written.
-        logger.complete()

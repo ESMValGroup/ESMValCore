@@ -56,7 +56,6 @@ def test_log_files_content(tmp_path):
         warnings.simplefilter("always")
         warnings.warn("external warning", UserWarning, stacklevel=1)
         warnings.warn("our warning", ESMValCoreUserWarning, stacklevel=1)
-    logger.complete()
     configure_logging()  # Close the log files.
 
     main_log = (tmp_path / "main_log.txt").read_text(encoding="utf-8")
