@@ -17,6 +17,8 @@ from esmvalcore.config._logging import _log_task, configure_logging
 from esmvalcore.preprocessor import _dask_progress
 
 if TYPE_CHECKING:
+    import pytest_mock
+
     from esmvalcore.config import Session
 
 
@@ -93,6 +95,19 @@ def test_rich_progress_aligned(
         bar_line[len("HH:mm:ss") : start] == log_line[len("HH:mm:ss") : start]
     )
     assert bar_line[start:].startswith("  0%")
+
+
+def test_prefix_column_time(mocker: pytest_mock.MockerFixture) -> None:
+    """Test that the time in front of the Rich progress bar is updated."""
+    with _log_task("diagnostic/variable"):
+        column = _dask_progress._PrefixColumn()
+    mocker.patch.object(
+        _dask_progress,
+        "_console_prefix",
+        return_value=("12:34:56 INFO   ", None),
+    )
+    text = column.render(mocker.sentinel.task)
+    assert text.plain == "12:34:56 INFO    diagnostic/variable:"
 
 
 @pytest.mark.parametrize("interval", [-1, 0.0, 0.2])

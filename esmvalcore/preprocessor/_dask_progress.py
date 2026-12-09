@@ -33,14 +33,16 @@ class _PrefixColumn(rich.progress.ProgressColumn):
 
     def __init__(self) -> None:
         super().__init__()
-        time_and_level, task = _console_prefix()
-        self._text = rich.text.Text(time_and_level)
-        if task:
-            self._text.append(" ")
-            self._text.append(f"{task}:", style="cyan")
+        # Get the task name here, because the progress bar is drawn in
+        # another thread, which does not know the current task.
+        self._task = _console_prefix()[1]
 
     def render(self, task: rich.progress.Task) -> rich.text.Text:  # noqa: ARG002
-        return self._text
+        text = rich.text.Text(_console_prefix()[0])
+        if self._task:
+            text.append(" ")
+            text.append(f"{self._task}:", style="cyan")
+        return text
 
 
 def _rich_progress(**kwargs: Any) -> rich.progress.Progress:
