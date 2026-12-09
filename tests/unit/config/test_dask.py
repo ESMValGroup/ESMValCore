@@ -445,7 +445,7 @@ def test_forward_logs_plugin_setup_teardown(
     worker = mocker.Mock()
     plugin = _dask._ForwardLogsPlugin()
     # Pretend that the worker runs in a different process than the client.
-    plugin._client_pid = -1
+    plugin._client_process = ("other-host", -1)
     test_logger = logger.patch(lambda r: r.update(name="esmvalcore.test"))
 
     plugin.setup(worker)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import os
+import socket
 from collections.abc import Mapping
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
@@ -141,6 +142,11 @@ def _log_worker_message(event: tuple[float, dict[str, Any]]) -> None:
     ).log(msg["level"], msg["message"])
 
 
+def _process_id() -> tuple[str, int]:
+    """Identify the current process, also among processes on other hosts."""
+    return socket.gethostname(), os.getpid()
+
+
 class _ForwardLogsPlugin(WorkerPlugin):
     """Send log messages from Dask workers to the client.
 
@@ -150,11 +156,11 @@ class _ForwardLogsPlugin(WorkerPlugin):
     """
 
     def __init__(self) -> None:
-        self._client_pid = os.getpid()
+        self._client_process = _process_id()
         self._handler_id: int | None = None
 
     def setup(self, worker: Worker) -> None:
-        if os.getpid() == self._client_pid:
+        if _process_id() == self._client_process:
             # The worker runs in the client process, e.g. a LocalCluster
             # with processes=False, so its messages are already logged there.
             return
