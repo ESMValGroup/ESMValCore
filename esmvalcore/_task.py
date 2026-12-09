@@ -953,9 +953,13 @@ class TaskSet(set):
                 dask.config.set(dask_config),
                 multiprocessing.Pool(
                     processes=max_parallel_tasks,
-                    # Worker processes do not inherit the log configuration
-                    # when using the "spawn" or "forkserver" start methods.
-                    initializer=configure_logging,
+                    # Worker processes started with "fork" inherit the log
+                    # configuration, others need to configure it themselves.
+                    initializer=(
+                        None
+                        if multiprocessing.get_start_method() == "fork"
+                        else configure_logging
+                    ),
                     initargs=(session.run_dir, session["log_level"]),
                 ) as pool,
             ):
