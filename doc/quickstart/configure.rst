@@ -184,7 +184,8 @@ For example, Python's ``None`` is YAML's ``null``, Python's ``True`` is YAML's
      - :obj:`bool`
      - ``False``
    * - ``log_level``
-     - Log level of the console (``debug``, ``info``, ``warning``, ``error``).
+     - Log level of the console (``debug``, ``info``, ``warning``, ``error``,
+       or ``critical``).
      - :obj:`str`
      - ``info``
    * - ``logging``
@@ -699,6 +700,9 @@ the messages can be shown with
    logger.remove()  # Remove the default handler, which shows all messages.
    logger.add(sys.stderr, level="INFO")
    logger.enable("esmvalcore")
+
+An exception is :meth:`esmvalcore.experimental.recipe.Recipe.run`, which
+configures logging unless it is called with ``enable_logging=False``.
 
 
 .. _config-projects:

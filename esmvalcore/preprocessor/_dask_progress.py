@@ -17,7 +17,7 @@ import rich.progress
 import rich.text
 from loguru import logger
 
-from esmvalcore.config._logging import _console_level, _console_prefix
+from esmvalcore.config._logging import _console_prefix
 
 if TYPE_CHECKING:
     import contextlib
@@ -226,7 +226,7 @@ def _compute_with_progress(
     if session["max_parallel_tasks"] != 1 and log_progress_interval == 0.0:
         # Enable progress logging if `max_parallel_tasks` > 1 to avoid clutter.
         log_progress_interval = 10.0
-    level = _console_level(session["log_level"])
+    level = session["log_level"].upper()
     if logger.level(level).no > logger.level("INFO").no:
         # The progress is reported at the INFO level, so do not show it.
         log_progress_interval = -1.0

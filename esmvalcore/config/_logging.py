@@ -208,177 +208,64 @@ def _log_warning(
     ).warning(text.rstrip())
 
 
-def _add_log_files(output_dir: os.PathLike | str) -> dict[str, int]:
-    """Add handlers that write to log files in `output_dir`.
-
-    Returns
-    -------
-    :
-        A mapping from the path of each log file to its handler id.
-    """
-    handlers = {}
-    for filename, (level, fmt, filter_) in _LOG_FILES.items():
-        # Only show variable values in tracebacks in the debug log.
-        diagnose = level == "DEBUG"
-        path = str(Path(output_dir) / filename)
-        handlers[path] = logger.add(
-            path,
-            level=level,
-            format=fmt,
-            filter=filter_,
-            encoding="utf-8",
-            mode="a",
-            backtrace=diagnose,
-            diagnose=diagnose,
-        )
-    return handlers
-
-
-def _is_enabled(name: str) -> bool:
-    """Check if messages from module `name` are enabled in loguru.
-
-    Loguru has no public API for this, so this mimics how it checks it.
-    """
-    for prefix, status in logger._core.activation_list:  # type: ignore[attr-defined] # noqa: SLF001
-        if f"{name}.".startswith(prefix):
-            return status
-    return True
-
-
-_LEVEL_ALIASES = {"WARN": "WARNING", "FATAL": "CRITICAL"}
-"""Level names of the standard library :mod:`logging` module that loguru
-does not know."""
-
-
-def _console_level(console_log_level: str | None) -> str:
-    """Get the console log level, raising a ValueError if it is unknown."""
-    level = "INFO" if console_log_level is None else console_log_level.upper()
-    level = _LEVEL_ALIASES.get(level, level)
-    logger.level(level)
-    return level
-
-
-def _add_handlers(
-    output_dir: os.PathLike | str | None,
-    level: str,
-) -> tuple[list[str], list[int]]:
-    """Add handlers that log to the console and, optionally, to log files.
-
-    Returns
-    -------
-    :
-        The paths of the log files and the ids of all added handlers.
-    """
-    console = logger.add(
-        sys.stdout,
-        level=level,
-        format=_console_format,
-        filter=_main_log_filter,
-        backtrace=False,
-        diagnose=False,
-    )
-    log_files = {} if output_dir is None else _add_log_files(output_dir)
-    return list(log_files), [console, *log_files.values()]
-
-
-@contextlib.contextmanager
-def temporary_logging(
-    output_dir: os.PathLike | str | None = None,
-    console_log_level: str | None = None,
-) -> Generator[list[str]]:
-    """Configure logging inside a ``with`` block only.
-
-    Parameters
-    ----------
-    output_dir:
-        Output directory for the log files. If `None`, log only to the console.
-    console_log_level:
-        If `None`, use the default (INFO).
-
-    Yields
-    ------
-    :
-        Filenames that will be logged to.
-    """
-    log_files, handler_ids = _add_handlers(
-        output_dir,
-        _console_level(console_log_level),
-    )
-    # Remove the default loguru handler, because it would show all messages
-    # from the package a second time.
-    try:
-        logger.remove(0)
-    except ValueError:
-        removed_default_handler = False
-    else:
-        removed_default_handler = True
-    enabled = _is_enabled("esmvalcore")
-    logger.enable("esmvalcore")
-
-    # Send messages from the standard library and warnings to loguru.
-    stdlib_loggers = [logging.getLogger(name) for name in _OUR_NAMES]
-    levels = [stdlib_logger.level for stdlib_logger in stdlib_loggers]
-    intercept_handler = _InterceptHandler()
-    for stdlib_logger in stdlib_loggers:
-        stdlib_logger.addHandler(intercept_handler)
-        # Let the loguru handlers decide which messages to show.
-        stdlib_logger.setLevel(logging.DEBUG)
-    showwarning = warnings.showwarning
-    warnings.showwarning = _log_warning
-
-    try:
-        yield log_files
-    finally:
-        warnings.showwarning = showwarning
-        for stdlib_logger, level in zip(
-            stdlib_loggers,
-            levels,
-            strict=True,
-        ):
-            stdlib_logger.removeHandler(intercept_handler)
-            stdlib_logger.setLevel(level)
-        if not enabled:
-            logger.disable("esmvalcore")
-        if removed_default_handler:
-            logger.add(sys.stderr)
-        for handler_id in handler_ids:
-            logger.remove(handler_id)
-
-
 def configure_logging(
     output_dir: os.PathLike | str | None = None,
-    console_log_level: str | None = None,
+    console_log_level: str = "info",
 ) -> list[str]:
     """Configure logging for the whole process.
 
-    This replaces the configuration made by previous calls of this function,
-    so it is meant for the ``esmvaltool`` command. Use
-    :func:`temporary_logging` in code that may be called from other programs.
+    This replaces the configuration made by previous calls of this function.
 
     Parameters
     ----------
     output_dir:
         Output directory for the log files. If `None`, log only to the console.
     console_log_level:
-        If `None`, use the default (INFO).
+        Log level of the console, as in the ``log_level`` configuration
+        option.
 
     Returns
     -------
     :
         Filenames that will be logged to.
     """
-    level = _console_level(console_log_level)
-
     # Only remove the handlers added by this function and the default
     # loguru handler, so other handlers (e.g. from pytest) keep working.
-    for handler_id in _HANDLER_IDS:
-        logger.remove(handler_id)
+    # Ignore handlers that were already removed, e.g. by `logger.remove()`.
+    for handler_id in [0, *_HANDLER_IDS]:
+        with contextlib.suppress(ValueError):
+            logger.remove(handler_id)
     _HANDLER_IDS.clear()
-    with contextlib.suppress(ValueError):
-        logger.remove(0)
 
-    log_files, handler_ids = _add_handlers(output_dir, level)
-    _HANDLER_IDS.extend(handler_ids)
+    _HANDLER_IDS.append(
+        logger.add(
+            sys.stdout,
+            level=console_log_level.upper(),
+            format=_console_format,
+            filter=_main_log_filter,
+            backtrace=False,
+            diagnose=False,
+        ),
+    )
+    log_files = []
+    if output_dir is not None:
+        for filename, (file_level, fmt, filter_) in _LOG_FILES.items():
+            # Only show variable values in tracebacks in the debug log.
+            diagnose = file_level == "DEBUG"
+            path = str(Path(output_dir) / filename)
+            log_files.append(path)
+            _HANDLER_IDS.append(
+                logger.add(
+                    path,
+                    level=file_level,
+                    format=fmt,
+                    filter=filter_,
+                    encoding="utf-8",
+                    mode="a",
+                    backtrace=diagnose,
+                    diagnose=diagnose,
+                ),
+            )
 
     logger.enable("esmvalcore")
 

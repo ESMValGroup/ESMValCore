@@ -13,7 +13,7 @@ from loguru import logger
 from esmvalcore._recipe.recipe import Recipe as RecipeEngine
 from esmvalcore._recipe.writer import to_yaml
 from esmvalcore.config import CFG
-from esmvalcore.experimental._logging import log_to_dir
+from esmvalcore.config._logging import configure_logging
 from esmvalcore.experimental.recipe_info import RecipeInfo
 from esmvalcore.experimental.recipe_output import RecipeOutput
 
@@ -125,6 +125,8 @@ class Recipe:
         self,
         task: str | None = None,
         session: Session | None = None,
+        *,
+        enable_logging: bool = True,
     ) -> RecipeOutput:
         """Run the recipe.
 
@@ -140,6 +142,12 @@ class Recipe:
             Defines the config parameters and location where the recipe
             output will be stored. If ``None``, a new session will be
             started automatically.
+        enable_logging
+            If ``True``, configure logging for the whole process, so log
+            messages are shown in the console and written to the log files
+            in the ``run`` directory of the session. After the run, messages
+            are still shown in the console. Set this to ``False`` to
+            configure logging yourself. No log files are written then.
 
         Returns
         -------
@@ -155,9 +163,15 @@ class Recipe:
         if task:
             session["diagnostics"] = task
 
-        with log_to_dir(session.run_dir, session["log_level"]):
+        if enable_logging:
+            configure_logging(session.run_dir, session["log_level"])
+        try:
             self._engine = self._load(session=session)
             self._engine.run()
+        finally:
+            if enable_logging:
+                # Close the log files, but keep showing messages.
+                configure_logging(console_log_level=session["log_level"])
 
         shutil.copy2(self.path, session.run_dir)
 
