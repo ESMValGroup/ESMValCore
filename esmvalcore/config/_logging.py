@@ -7,7 +7,6 @@ import contextvars
 import datetime as dt
 import inspect
 import logging
-import os
 import sys
 import warnings
 from pathlib import Path
@@ -18,6 +17,7 @@ from loguru import logger
 import esmvalcore.exceptions
 
 if TYPE_CHECKING:
+    import os
     from collections.abc import Generator, Iterable
 
     from loguru import Record
@@ -326,27 +326,23 @@ def temporary_logging(
     showwarning = warnings.showwarning
     warnings.showwarning = _log_warning
 
-    pid = os.getpid()
     try:
         yield log_files
     finally:
-        # Processes forked inside the block inherit it, so only restore the
-        # configuration in this process.
-        if os.getpid() == pid:
-            warnings.showwarning = showwarning
-            for stdlib_logger, level in zip(
-                stdlib_loggers,
-                levels,
-                strict=True,
-            ):
-                stdlib_logger.removeHandler(intercept_handler)
-                stdlib_logger.setLevel(level)
-            if not enabled:
-                logger.disable("esmvalcore")
-            if removed_default_handler:
-                logger.add(sys.stderr)
-            for handler_id in handler_ids:
-                logger.remove(handler_id)
+        warnings.showwarning = showwarning
+        for stdlib_logger, level in zip(
+            stdlib_loggers,
+            levels,
+            strict=True,
+        ):
+            stdlib_logger.removeHandler(intercept_handler)
+            stdlib_logger.setLevel(level)
+        if not enabled:
+            logger.disable("esmvalcore")
+        if removed_default_handler:
+            logger.add(sys.stderr)
+        for handler_id in handler_ids:
+            logger.remove(handler_id)
 
 
 def configure_logging(
