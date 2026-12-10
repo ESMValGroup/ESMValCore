@@ -157,14 +157,18 @@ class TagsManager(dict):
         """
         return tuple(self.get_tag_value(section, tag) for tag in tags)
 
-    def replace_tags_in_dict(self, dct: dict) -> None:
+    def replace_tags_in_dict(
+        self,
+        dct: dict,
+        exclude: tuple[str, ...] = (),
+    ) -> None:
         """Resolve tags and updates the given dict in-place.
 
         Tags are updated one level deep, and only if the corresponding
-        section exists in the ``TagsManager``.
+        section exists in the ``TagsManager`` and is not in ``exclude``.
         """
         for key, tags in dct.items():
-            if key in self:
+            if key in self and key not in exclude:
                 dct[key] = self.get_tag_values(key, tags)
 
 
