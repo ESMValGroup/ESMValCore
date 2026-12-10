@@ -20,7 +20,7 @@ from dask import array as da
 from iris.coords import AuxCoord
 from iris.cube import CubeList
 from iris.exceptions import CoordinateNotFoundError
-from iris.mesh import MeshXY
+from iris.mesh import Connectivity, MeshXY
 
 from esmvalcore.iris_helpers import (
     has_unstructured_grid,
@@ -168,7 +168,7 @@ def extract_region(  # noqa: C901
     return region_subset
 
 
-def _extract_irregular_region(  # noqa: C901
+def _extract_irregular_region(  # noqa: C901, PLR0912, PLR0915
     cube,
     start_longitude,
     end_longitude,
@@ -201,6 +201,7 @@ def _extract_irregular_region(  # noqa: C901
     if has_unstructured_grid(cube):
         recreate_mesh = False
         if cube.mesh:
+            old_mesh = cube.mesh
             mesh_dim = cube.mesh_dim()
             mesh_location = cube.location
             recreate_mesh = True
@@ -210,15 +211,48 @@ def _extract_irregular_region(  # noqa: C901
             raise ValueError(msg)
 
         cube = cube[..., selection]
+
+        # If cube has UGRID mesh, recreate it after selection
         if recreate_mesh:
-            coords_on_mesh_dim = cube.coords(dimensions=mesh_dim)
-            new_mesh = MeshXY.from_coords(
-                *[c for c in coords_on_mesh_dim if c.has_bounds()],
+            conn = old_mesh.face_node_connectivity
+            idx = np.ma.filled(conn.indices_by_location()[selection], -1)
+
+            # Handle meshes where indices might be repeated
+            # (e.g., FESOM at the coast)
+            dups = idx[:, :, None] == idx[:, None, :]
+            tri = np.tri(idx.shape[1], k=-1, dtype=bool)
+            mask = np.any(dups & tri[None, :, :], axis=2) | (
+                idx < conn.start_index
             )
-            new_mesh_coords = new_mesh.to_MeshCoords(mesh_location)
-            for coord in new_mesh_coords:
-                cube.remove_coord(coord.name())
+
+            nodes, inv = np.unique(idx[~mask], return_inverse=True)
+            new_idx = np.ma.masked_all(idx.shape, dtype=int)
+            new_idx[~mask] = inv
+
+            node_coords = [
+                (nc.copy(nc.points[nodes - conn.start_index]), ax)
+                for nc, ax in zip(old_mesh.node_coords, ["X", "Y"])  # noqa: B905
+            ]
+            face_coords = [
+                (fc.copy(fc.points[selection]), ax)
+                for fc, ax in zip(old_mesh.face_coords, ["X", "Y"])  # noqa: B905
+            ]
+            new_conn = Connectivity(
+                new_idx,
+                cf_role="face_node_connectivity",
+                start_index=0,
+            )
+            new_mesh = MeshXY(
+                2,
+                node_coords,
+                [new_conn],
+                face_coords_and_axes=face_coords,
+            )
+            for old_c in cube.coords(dimensions=mesh_dim):
+                cube.remove_coord(old_c)
+            for coord in new_mesh.to_MeshCoords(mesh_location):
                 cube.add_aux_coord(coord, mesh_dim)
+        return cube
         return cube
 
     # Crop the selection, but keep rectangular shape
