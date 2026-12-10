@@ -74,7 +74,7 @@ class DerivedVariable(DerivedVariableBase):
         # convert temperature to degrees Fahrenheit
         tas_c.convert_units("degF")
 
-        heatindex_c = tas_c
+        heatindex_c = tas_c.copy()
 
         c0 = -42.379
         c1 = 2.04901523
@@ -102,20 +102,16 @@ class DerivedVariable(DerivedVariableBase):
             * rh_c.core_data()
         )
 
+        # convert back from degF to degC
+        heatindex_c.convert_units("degC")
+
         # heatindex is only defined for T > 80 degF and RH > 40%
+        # --> set to zero outside of this range
         heatindex_c.data = da.where(
             (tas_c.core_data() > 80.0) & (rh_c.core_data() > 40.0),
-            heatindex_c.data,
+            heatindex_c.core_data(),
             0.0,
         )
-
-        iris.save(
-            [rh_c, tas_c, heatindex_c],
-            "/work/bd0854/b380103/esmvaltool_output/debug.nc",
-        )
-
-        # convert back to degC
-        heatindex_c.convert_units("degC")
 
         # aggregate daily values into monthly sums
         iris.coord_categorisation.add_year(
@@ -138,6 +134,6 @@ class DerivedVariable(DerivedVariableBase):
         monthly_hi.remove_coord("year")
         monthly_hi.units = "degC day"
         monthly_hi.standard_name = None
-        monthly_hi.long_name = "monthly heatindex Days "
+        monthly_hi.long_name = "monthly heatindex (degC) days "
 
         return monthly_hi
