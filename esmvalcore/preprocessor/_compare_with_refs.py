@@ -826,6 +826,6 @@ def _get_pvalue_from_ttest_ind(
     arr = np.ma.filled(arr, np.nan)
     ref_arr = np.ma.filled(ref_arr, np.nan)
 
-    t_test_result = ttest_ind(arr, ref_arr, axis=along_axes, **kwargs)
+    t_test_result = ttest_ind(arr, ref_arr, axis=along_axes, **kwargs)  # type: ignore[call-overload]
 
     return np.ma.masked_invalid(t_test_result.pvalue)
