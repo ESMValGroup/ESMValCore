@@ -272,11 +272,12 @@ test-py313 = { features = ["py313", "test"], solve-group = "py313" }
 test-py314 = { features = ["py314", "test"], solve-group = "py314" }
 test-py315 = { features = ["py315", "test"], solve-group = "default" }
 # Environment for testing R support
-test-r = { features = ["test-r"], solve-group = "test-r" }
+test-r = { features = ["test", "test-r"], solve-group = "test-r" }
 
-# Tools for running the tests.
+# Tools for running the tests and code quality checks.
 [tool.pixi.feature.test.dependencies]
 "esmvaltool-sample-data" = "*"
+"pre-commit" = "*"
 "pytest" = ">6.0.0"
 "pytest-cov" = ">=2.10.1"
 "pytest-env" = "*"
@@ -304,7 +305,6 @@ test-r = { features = ["test-r"], solve-group = "test-r" }
 # Other development tools.
 [tool.pixi.feature.dev.dependencies]
 "jupyterlab" = "*"
-"pre-commit" = "*"
 "py-spy" = "*"
 
 # Feature for running tests with Python 3.12.
