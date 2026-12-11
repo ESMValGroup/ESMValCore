@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import contextvars
 import datetime as dt
-import logging
 import threading
 import time
 from typing import TYPE_CHECKING, Any
@@ -14,8 +14,10 @@ import dask.utils
 import distributed
 import distributed.diagnostics.progressbar
 import rich.progress
+import rich.text
+from loguru import logger
 
-from esmvalcore.config._logging import configure_logging
+from esmvalcore.config._logging import _console_prefix
 
 if TYPE_CHECKING:
     import contextlib
@@ -25,7 +27,36 @@ if TYPE_CHECKING:
 
     from esmvalcore.config import Session
 
-logger = logging.getLogger(__name__)
+
+class _PrefixColumn(rich.progress.ProgressColumn):
+    """Show the same start of the line as the log messages."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Get the task name here, because the progress bar is drawn in
+        # another thread, which does not know the current task.
+        self._task = _console_prefix()[1]
+
+    def render(self, task: rich.progress.Task) -> rich.text.Text:  # noqa: ARG002
+        text = rich.text.Text(_console_prefix()[0])
+        if self._task:
+            text.append(" ")
+            text.append(f"{self._task}:", style="cyan")
+        return text
+
+
+def _rich_progress(**kwargs: Any) -> rich.progress.Progress:
+    """Create a progress bar that is aligned with the log messages."""
+    return rich.progress.Progress(
+        _PrefixColumn(),
+        rich.progress.TaskProgressColumn(),
+        rich.progress.BarColumn(bar_width=80),
+        rich.progress.MofNCompleteColumn(),
+        rich.progress.TimeElapsedColumn(),
+        redirect_stdout=False,
+        redirect_stderr=False,
+        **kwargs,
+    )
 
 
 class RichProgressBar(dask.diagnostics.Callback):
@@ -33,14 +64,7 @@ class RichProgressBar(dask.diagnostics.Callback):
 
     # Adapted from https://github.com/dask/dask/blob/0f3e5ff6e642e7661b3f855bfd192a6f6fb83b49/dask/diagnostics/progress.py#L32-L153
     def __init__(self):
-        self.progress = rich.progress.Progress(
-            rich.progress.TaskProgressColumn(),
-            rich.progress.BarColumn(bar_width=80),
-            rich.progress.MofNCompleteColumn(),
-            rich.progress.TimeElapsedColumn(),
-            redirect_stdout=False,
-            redirect_stderr=False,
-        )
+        self.progress = _rich_progress()
         self.task = self.progress.add_task(description="progress")
         self._dt = 0.1
         self._state = None
@@ -89,14 +113,7 @@ class RichDistributedProgressBar(
     """Progress bar using `rich` for the Dask distributed scheduler."""
 
     def __init__(self, keys) -> None:  # noqa: ANN001
-        self.progress = rich.progress.Progress(
-            rich.progress.TaskProgressColumn(),
-            rich.progress.BarColumn(bar_width=80),
-            rich.progress.MofNCompleteColumn(),
-            rich.progress.TimeElapsedColumn(),
-            redirect_stdout=False,
-            redirect_stderr=False,
-        )
+        self.progress = _rich_progress()
         self.progress.start()
         self.task_id = self.progress.add_task(description="progress")
         super().__init__(keys)
@@ -122,15 +139,10 @@ class ProgressLogger(dask.diagnostics.ProgressBar):
     def __init__(
         self,
         log_interval: str | float = "1s",
-        log_level: str = "INFO",
-        log_dir: str | None = None,
-        description: str = "",
     ) -> None:
-        configure_logging(
-            output_dir=log_dir,
-            console_log_level=log_level,
-        )
-        self._desc = f"{description} " if description else description
+        # The bar is drawn from another thread, so keep a copy of the current
+        # context to show the task that logged the messages.
+        self._context = contextvars.copy_context()
         self._log_interval = dask.utils.parse_timedelta(
             log_interval,
             default="s",
@@ -147,12 +159,10 @@ class ProgressLogger(dask.diagnostics.ProgressBar):
         pbar = "#" * int(self._width * frac)
         percent = int(100 * frac)
         elapsed_fmt = dask.utils.format_time(elapsed)
-        desc_width = 30
         msg = (
-            f"{self._desc:<{desc_width}}[{pbar:<{self._width}}] | "
-            f"{percent:3}% Completed | {elapsed_fmt}"
+            f"[{pbar:<{self._width}}] | {percent:3}% Completed | {elapsed_fmt}"
         )
-        logger.info(msg)
+        self._context.run(logger.info, msg)
 
 
 class DistributedProgressLogger(
@@ -164,15 +174,10 @@ class DistributedProgressLogger(
         self,
         keys,  # noqa: ANN001
         log_interval: str | float = "1s",
-        log_level: str = "INFO",
-        log_dir: str | None = None,
-        description: str = "",
     ) -> None:
-        configure_logging(
-            output_dir=log_dir,
-            console_log_level=log_level,
-        )
-        self._desc = f"{description} " if description else description
+        # The bar is drawn from another thread, so keep a copy of the current
+        # context to show the task that logged the messages.
+        self._context = contextvars.copy_context()
         self._log_interval = dask.utils.parse_timedelta(
             log_interval,
             default="s",
@@ -195,12 +200,8 @@ class DistributedProgressLogger(
         pbar = "#" * int(self.width * frac)
         percent = int(100 * frac)
         elapsed = dask.utils.format_time(self.elapsed)
-        desc_width = 30
-        msg = (
-            f"{self._desc:<{desc_width}}[{pbar:<{self.width}}] | "
-            f"{percent:3}% Completed | {elapsed}"
-        )
-        logger.info(msg)
+        msg = f"[{pbar:<{self.width}}] | {percent:3}% Completed | {elapsed}"
+        self._context.run(logger.info, msg)
 
     def _draw_stop(self, **kwargs):
         pass
@@ -209,7 +210,6 @@ class DistributedProgressLogger(
 def _compute_with_progress(
     delayeds: Iterable[Delayed],
     session: Session,
-    description: str,
 ) -> None:
     """Compute delayeds while displaying a progress bar."""
     use_distributed = True
@@ -226,6 +226,10 @@ def _compute_with_progress(
     if session["max_parallel_tasks"] != 1 and log_progress_interval == 0.0:
         # Enable progress logging if `max_parallel_tasks` > 1 to avoid clutter.
         log_progress_interval = 10.0
+    level = session["log_level"].upper()
+    if logger.level(level).no > logger.level("INFO").no:
+        # The progress is reported at the INFO level, so do not show it.
+        log_progress_interval = -1.0
 
     # There are three possible options, depending on the value of
     # CFG["log_progress_interval"]:
@@ -242,10 +246,7 @@ def _compute_with_progress(
         else:
             DistributedProgressLogger(
                 futures,
-                description=description,
                 log_interval=log_progress_interval,
-                log_level=session["log_level"],
-                log_dir=session.run_dir,
             )
         # The progress bars stop at the first failed task without raising
         # its error, so wait for the futures and raise any errors here.
@@ -255,10 +256,7 @@ def _compute_with_progress(
             ctx: contextlib.AbstractContextManager = RichProgressBar()
         else:
             ctx = ProgressLogger(
-                description=description,
                 log_interval=log_progress_interval,
-                log_level=session["log_level"],
-                log_dir=session.run_dir,
             )
         with ctx:
             dask.compute(delayeds)

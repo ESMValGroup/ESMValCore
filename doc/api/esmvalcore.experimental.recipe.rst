@@ -59,6 +59,24 @@ Sessions can also be explicitly specified.
     >>> output = recipe.run(session)
     <log messages>
 
+By default, :py:meth:`~esmvalcore.experimental.recipe.Recipe.run` configures
+logging for the whole Python process.
+It shows log messages in the console and writes the log files to the ``run``
+directory of the session.
+After the run, log messages are still shown in the console.
+To configure logging yourself, for example as described in
+:ref:`config-logging`, use
+
+.. code-block:: python
+
+    >>> output = recipe.run(enable_logging=False)
+
+No log files are written then, so
+:py:meth:`~esmvalcore.experimental.recipe_output.RecipeOutput.read_main_log`
+and
+:py:meth:`~esmvalcore.experimental.recipe_output.RecipeOutput.read_main_log_debug`
+cannot be used.
+
 :py:meth:`~esmvalcore.experimental.recipe.Recipe.run` returns an dictionary of objects that can be used to inspect
 the output of the recipe. The output is an instance of :py:class:`~esmvalcore.experimental.recipe_output.ImageFile` or
 :py:class:`~esmvalcore.experimental.recipe_output.DataFile` depending on its type.

@@ -16,6 +16,7 @@ from esmvalcore.config._config_validators import (
     validate_int,
     validate_int_or_none,
     validate_int_positive_or_none,
+    validate_log_level,
     validate_path,
     validate_path_or_none,
     validate_positive,
@@ -165,6 +166,17 @@ def generate_validator_testcases(valid):
             "validator": validate_string_or_none,
             "success": ((None, None),),
             "fail": (),
+        },
+        {
+            "validator": validate_log_level,
+            "success": (
+                ("debug", "debug"),
+                ("INFO", "info"),
+                ("Warning", "warning"),
+                ("error", "error"),
+                ("CRITICAL", "critical"),
+            ),
+            "fail": (None, 10, "fail", "notset", "trace", "warn", "fatal"),
         },
         {
             "validator": validate_search_data,
