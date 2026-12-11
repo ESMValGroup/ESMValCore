@@ -9,7 +9,6 @@ on:
     branches:
       - main
       - update-pixi
-      - fix-pixi-run-ci-environment  # temporary, to test the CI fix
   schedule:
     - cron: "0 0 * * *" # nightly
 
