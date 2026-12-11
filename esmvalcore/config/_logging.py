@@ -132,8 +132,9 @@ def _debug_format(record: Record) -> str:
 
 def _has_name(record: Record, names: Iterable[str]) -> bool:
     """Check if the record comes from (a child of) one of the loggers."""
+    record_name = record["name"] or ""
     return any(
-        record["name"] == name or record["name"].startswith(f"{name}.")
+        record_name == name or record_name.startswith(f"{name}.")
         for name in names
     )
 
