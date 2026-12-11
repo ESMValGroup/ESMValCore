@@ -20,6 +20,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Atmospheric Science",
     "Topic :: Scientific/Engineering :: GIS",
@@ -47,6 +48,7 @@ dependencies = [
     "iris-grib>=0.20.0",  # github.com/ESMValGroup/ESMValCore/issues/2535
     "isodate>=0.7.0",
     "jinja2",
+    "loguru>=0.8.0",  # NO_COLOR support
     "nc-time-axis",  # needed by iris.plot
     "ncdata>=0.4",
     "nested-lookup",
@@ -63,7 +65,7 @@ dependencies = [
     "requests",
     "rich",
     "scipy>=1.6",
-    "scitools-iris>=3.12.2",
+    "scitools-iris>=3.13",
     "shapely>=2.0.0",
     "stratify>=0.3",
     "xarray",
@@ -108,7 +110,7 @@ addopts = [
     "--cov-report=html:test-reports/coverage_html",
     "--html=test-reports/report.html",
 ]
-env = {MPLBACKEND = "Agg"}
+env = ["MPLBACKEND=Agg"]
 filterwarnings = [
     "ignore:Do not instantiate `Config` objects directly:UserWarning"
 ]
@@ -238,12 +240,13 @@ fire = "*"
 geopy = "*"
 humanfriendly = "*"
 intake-esgf = ">=2026.9.28"
-iris = ">=3.12.2"
+iris = ">=3.13"
 iris-esmf-regrid = ">=0.11.0"
 iris-grib = ">=0.20.0"
 isodate = ">=0.7.0"
 jinja2 = "*"
 libnetcdf = "!=4.9.1"
+loguru = ">=0.8.0"  # NO_COLOR support
 lxml = "*"  # Used by the `prov` library to serialize provenance to XML.
 nc-time-axis = "*"
 ncdata = ">=0.4"
@@ -282,17 +285,20 @@ esmvalcore = { solve-group = "default" }
 # Environments for running tests with specific Python versions.
 test-py312 = { features = ["py312", "test"], solve-group = "py312" }
 test-py313 = { features = ["py313", "test"], solve-group = "py313" }
-test-py314 = { features = ["py314", "test"], solve-group = "default" }
+test-py314 = { features = ["py314", "test"], solve-group = "py314" }
+test-py315 = { features = ["py315", "test"], solve-group = "default" }
 # Environment for testing R support
-test-r = { features = ["test-r"], solve-group = "test-r" }
+test-r = { features = ["test", "test-r"], solve-group = "test-r" }
 
-# Tools for running the tests.
+# Tools for running the tests and code quality checks.
 [tool.pixi.feature.test.dependencies]
 "esmvaltool-sample-data" = "*"
+"pre-commit" = "*"
 "pytest" = ">6.0.0"
 "pytest-cov" = ">=2.10.1"
 "pytest-env" = "*"
 "pytest-html" = "!=2.1.0"
+"pytest-loguru" = "*"
 "pytest-metadata" = ">=1.5.1"
 "pytest-mock" = "*"
 "pytest-regressions" = "*"
@@ -316,7 +322,6 @@ test-r = { features = ["test-r"], solve-group = "test-r" }
 [tool.pixi.feature.dev.dependencies]
 "jupyterlab" = "*"
 "mypy" = "*"
-"pre-commit" = "*"
 "py-spy" = "*"
 "ruff" = "*"
 # Mypy type stubs
@@ -338,6 +343,10 @@ test-r = { features = ["test-r"], solve-group = "test-r" }
 # Feature for running tests with Python 3.14.
 [tool.pixi.feature.py314.dependencies]
 "python" = "3.14.*"
+
+# Feature for running tests with Python 3.15.
+[tool.pixi.feature.py315.dependencies]
+"python" = "3.15.*"
 
 # Tasks for use with `pixi run <task>`.
 [tool.pixi.tasks]

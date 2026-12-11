@@ -184,7 +184,8 @@ For example, Python's ``None`` is YAML's ``null``, Python's ``True`` is YAML's
      - :obj:`bool`
      - ``False``
    * - ``log_level``
-     - Log level of the console (``debug``, ``info``, ``warning``, ``error``).
+     - Log level of the console (``debug``, ``info``, ``warning``, ``error``,
+       or ``critical``).
      - :obj:`str`
      - ``info``
    * - ``logging``
@@ -527,6 +528,34 @@ following configuration:
       local_threaded:
         num_workers: 4
 
+.. _config-dask-xarray:
+
+Xarray options on Dask distributed workers
+------------------------------------------
+
+The options in ``worker_xarray_options`` are passed to
+:func:`xarray.set_options` on each worker of a Dask distributed cluster.
+They have no effect when using the :ref:`Dask threaded scheduler
+<config-dask-threaded-scheduler>`.
+Note that the options remain set on the workers of a Dask cluster that was not
+started by ESMValCore, i.e. when using ``scheduler_address``.
+
+The default value of ``file_cache_maxsize: 4`` limits the number of files that
+xarray keeps open at the same time on each worker, which reduces the amount of
+memory used: by default, the netCDF library uses a `chunk cache
+<https://docs.unidata.ucar.edu/nug/current/netcdf_perf_chunking.html>`__ of up
+to 64 MB for each variable in an open netCDF-4 file.
+
+For example, the configuration
+
+.. code:: yaml
+
+  dask:
+    worker_xarray_options:
+      file_cache_maxsize: 16
+
+will allow xarray to keep up to 16 files open at the same time on each worker.
+
 .. _config-dask-defaults:
 
 Default options
@@ -537,6 +566,8 @@ By default, the following Dask configuration is used:
 .. code:: yaml
 
   dask:
+    worker_xarray_options:
+      file_cache_maxsize: 4
     use: local_threaded  # use the `local_threaded` profile defined below
     profiles:
       local_threaded:
@@ -563,6 +594,11 @@ All available options
 +-------------------------------+----------------------------------------+-----------------------------+----------------------------------------+
 | ``use``                       | Dask profile that is used; must be     | :obj:`str`                  | ``local_threaded``                     |
 |                               | defined in the option ``profiles``.    |                             |                                        |
++-------------------------------+----------------------------------------+-----------------------------+----------------------------------------+
+| ``worker_xarray_options``     | Options passed to                      | :obj:`dict`                 | ``{file_cache_maxsize: 4}``            |
+|                               | :func:`xarray.set_options` on each     |                             |                                        |
+|                               | Dask distributed worker. See           |                             |                                        |
+|                               | :ref:`config-dask-xarray` for details. |                             |                                        |
 +-------------------------------+----------------------------------------+-----------------------------+----------------------------------------+
 
 .. _config-dask-profiles:
@@ -639,7 +675,34 @@ Available options:
 |                               | negative value disables any progress   |                             |                                        |
 |                               | reporting. A progress bar is only      |                             |                                        |
 |                               | shown if ``max_parallel_tasks: 1``.    |                             |                                        |
+|                               | Progress is only reported if           |                             |                                        |
+|                               | ``log_level`` is ``debug`` or          |                             |                                        |
+|                               | ``info``.                              |                             |                                        |
 +-------------------------------+----------------------------------------+-----------------------------+----------------------------------------+
+
+
+The ``esmvaltool`` command uses colors in its output when it writes to a
+terminal. Set the environment variable ``NO_COLOR`` to any value to turn this
+off, see https://no-color.org.
+
+
+When ESMValCore is used as a Python library, for example through the
+:class:`esmvalcore.dataset.Dataset` class, it does not show any log messages.
+ESMValCore uses `loguru <https://loguru.readthedocs.io>`__ for logging, so
+the messages can be shown with
+
+.. code:: python
+
+   import sys
+
+   from loguru import logger
+
+   logger.remove()  # Remove the default handler, which shows all messages.
+   logger.add(sys.stderr, level="INFO")
+   logger.enable("esmvalcore")
+
+An exception is :meth:`esmvalcore.experimental.recipe.Recipe.run`, which
+configures logging unless it is called with ``enable_logging=False``.
 
 
 .. _config-projects:
@@ -1140,9 +1203,18 @@ References configuration file
 =============================
 
 The `esmvaltool/config-references.yml <https://github.com/ESMValGroup/ESMValTool/blob/main/esmvaltool/config-references.yml>`__ file contains the list of ESMValTool diagnostic and recipe authors,
-references and projects. Each author, project and reference referred to in the
-documentation section of a recipe needs to be in this file in the relevant
-section.
+the research projects that funded the development of the recipes and
+diagnostics, and other tags used to record provenance, such as realms and
+themes.
+These research projects are not related to the projects that provide data,
+which are configured in :ref:`config-projects`.
+Each author, maintainer, and project referred to in the documentation section
+of a recipe needs to be in the relevant section of this file.
+Each reference should have a bibtex file with the same name in the
+`esmvaltool/references <https://github.com/ESMValGroup/ESMValTool/tree/main/esmvaltool/references>`__
+directory.
+If one is missing, ESMValCore logs a warning and the provenance information
+will be incomplete.
 
 For instance, the recipe ``recipe_ocean_example.yml`` file contains the
 following documentation section:
@@ -1163,5 +1235,6 @@ following documentation section:
       - ukesm
 
 
-These four items here are named people, references and projects listed in the
-``config-references.yml`` file.
+The authors, maintainer, and projects are listed in the
+``config-references.yml`` file and the reference is the file
+``esmvaltool/references/demora2018gmd.bibtex``.

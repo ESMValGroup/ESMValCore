@@ -7,7 +7,6 @@ masking with ancillary variables, masking with Natural Earth shapefiles
 
 from __future__ import annotations
 
-import logging
 import os
 from functools import lru_cache
 from typing import TYPE_CHECKING, Literal
@@ -20,6 +19,7 @@ import iris.util
 import numpy as np
 import shapely.vectorized as shp_vect
 from iris.analysis import Aggregator
+from loguru import logger
 
 from esmvalcore.iris_helpers import ignore_iris_vague_metadata_warnings
 from esmvalcore.preprocessor._shared import apply_mask
@@ -33,8 +33,6 @@ if TYPE_CHECKING:
     from iris.cube import Cube
 
     from esmvalcore.preprocessor import PreprocessorFile
-
-logger = logging.getLogger(__name__)
 
 
 def _get_fx_mask(
@@ -142,11 +140,11 @@ def mask_landsea(cube: Cube, mask_out: Literal["land", "sea"]) -> Cube:
             cube.core_data(),
             cube.ancillary_variable_dims(ancillary_var),
         )
-        logger.debug("Applying land-sea mask: %s", ancillary_var.var_name)
+        logger.debug("Applying land-sea mask: {}", ancillary_var.var_name)
     elif cube.coord("longitude").points.ndim < 2:
         cube = _mask_with_shp(cube, shapefiles[mask_out], [0])
         logger.debug(
-            "Applying land-sea mask from Natural Earth shapefile: \n%s",
+            "Applying land-sea mask from Natural Earth shapefile: \n{}",
             shapefiles[mask_out],
         )
     else:
@@ -271,7 +269,7 @@ def mask_glaciated(
             ],
         )
         logger.debug(
-            "Applying glaciated areas mask from Natural Earth shapefile: \n%s",
+            "Applying glaciated areas mask from Natural Earth shapefile: \n{}",
             shapefiles[mask_out],
         )
     else:
@@ -399,7 +397,7 @@ def count_spells(
         axis += data.ndim
     # Threshold the data to find the 'significant' points.
     array_module = da if isinstance(data, da.Array) else np
-    if not threshold:
+    if threshold is None:
         # Keeps the mask of the input data.
         data_hits = array_module.ma.ones_like(data, dtype=bool)
     else:
@@ -424,7 +422,7 @@ def count_spells(
     return array_module.sum(full_windows, axis=axis, dtype=int)
 
 
-def mask_above_threshold(cube, threshold):
+def mask_above_threshold(cube: Cube, threshold: float) -> Cube:
     """Mask above a specific threshold value.
 
     Takes a value 'threshold' and masks off anything that is above
@@ -450,7 +448,7 @@ def mask_above_threshold(cube, threshold):
     return cube
 
 
-def mask_below_threshold(cube, threshold):
+def mask_below_threshold(cube: Cube, threshold: float) -> Cube:
     """Mask below a specific threshold value.
 
     Takes a value 'threshold' and masks off anything that is below
@@ -475,7 +473,7 @@ def mask_below_threshold(cube, threshold):
     return cube
 
 
-def mask_inside_range(cube, minimum, maximum):
+def mask_inside_range(cube: Cube, minimum: float, maximum: float) -> Cube:
     """Mask inside a specific threshold range.
 
     Takes a MINIMUM and a MAXIMUM value for the range, and masks off anything
@@ -499,7 +497,11 @@ def mask_inside_range(cube, minimum, maximum):
     return cube
 
 
-def mask_outside_range(cube, minimum, maximum):
+def mask_outside_range(
+    cube: Cube,
+    minimum: float,
+    maximum: float,
+) -> Cube:
     """Mask outside a specific threshold range.
 
     Takes a MINIMUM and a MAXIMUM value for the range, and masks off anything

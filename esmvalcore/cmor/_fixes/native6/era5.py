@@ -1,7 +1,6 @@
 """Fixes for ERA5."""
 
 import datetime as dt
-import logging
 
 import numpy as np
 from cf_units import Unit
@@ -16,8 +15,6 @@ from esmvalcore.iris_helpers import (
     has_unstructured_grid,
     safe_convert_units,
 )
-
-logger = logging.getLogger(__name__)
 
 
 def fix_hourly_time_coordinate(cube, frequency):
@@ -608,6 +605,12 @@ class AllVars(Fix):
         fixed_cubes = CubeList()
         for orig_cube in cubes:
             cube = orig_cube.copy()
+            # remove scalar string coordinates written by the CDS
+            # grib to netCDF converter
+            for coord in cube.coords("expver"):
+                cube.remove_coord(coord)
+            for coord in cube.coords("realization"):
+                cube.remove_coord(coord)
             cube.var_name = self.vardef.short_name
             if self.vardef.standard_name:
                 cube.standard_name = self.vardef.standard_name

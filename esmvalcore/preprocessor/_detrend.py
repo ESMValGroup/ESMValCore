@@ -1,14 +1,21 @@
 """Preprocessor functions that remove trends from the data."""
 
-import logging
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
 
 import dask.array as da
 import scipy.signal
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from iris.cube import Cube
 
 
-def detrend(cube, dimension="time", method="linear"):
+def detrend(
+    cube: Cube,
+    dimension: str = "time",
+    method: Literal["linear", "constant"] = "linear",
+) -> Cube:
     """
     Detrend data along a given dimension.
 

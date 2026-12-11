@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import copy
-import logging
 import os
 from functools import total_ordering
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from netCDF4 import Dataset
 from PIL import Image
@@ -15,17 +15,15 @@ from PIL.PngImagePlugin import PngInfo
 from prov.model import ProvDerivation, ProvDocument
 
 from esmvalcore._version import __version__
+from esmvalcore.config._diagnostics import TAGS
 from esmvalcore.io.protocol import DataElement
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     import prov.model
-    from prov.model import ProvActivity, ProvEntity
 
     from esmvalcore._task import BaseTask
-
-logger = logging.getLogger(__name__)
 
 ESMVALTOOL_URI_PREFIX = "https://www.esmvaltool.org/"
 
@@ -36,6 +34,15 @@ def create_namespace(
 ) -> None:
     """Create an esmvaltool namespace."""
     provenance.add_namespace(namespace, uri=ESMVALTOOL_URI_PREFIX + namespace)
+
+
+def _local_part(name: str | Path) -> str:
+    """Percent-encode a name for use as the local part of a qualified name.
+
+    Since prov 3.3, the local part may not contain characters that PROV-N
+    cannot write, such as spaces.
+    """
+    return quote(str(name))
 
 
 def get_esmvaltool_provenance() -> prov.model.ProvActivity:
@@ -55,33 +62,47 @@ ESMVALTOOL_PROVENANCE = get_esmvaltool_provenance()
 
 def attribute_to_authors(
     entity: prov.model.ProvEntity,
-    authors: list[dict[str, str]],
+    authors: Iterable[str],
 ) -> None:
-    """Attribute entity to authors."""
+    """Attribute entity to authors.
+
+    The author tags from ``config-references.yml`` are used as identifiers,
+    because these do not contain spaces. The author information is added as
+    attributes.
+    """
     namespace = "author"
     create_namespace(entity.bundle, namespace)
 
-    for author in authors:
-        if isinstance(author, str):
-            # This happens if the config-references.yml file is not available
-            author = {"name": author}  # noqa: PLW2901
+    for tag in authors:
+        # The section is missing if config-references.yml is not available.
+        author = (
+            TAGS.get_tag_value("authors", tag) if "authors" in TAGS else {}
+        )
         agent = entity.bundle.agent(
-            namespace + ":" + author["name"],
-            {"attribute:" + k: author[k] for k in author if k != "name"},  # type: ignore[arg-type]
+            f"{namespace}:{tag}",
+            {f"attribute:{k}": v for k, v in author.items()},
         )
         entity.wasAttributedTo(agent)
 
 
 def attribute_to_projects(
     entity: prov.model.ProvEntity,
-    projects: list[str],
+    projects: Iterable[str],
 ) -> None:
-    """Attribute entity to projects."""
+    """Attribute entity to projects.
+
+    The project tags from ``config-references.yml`` are used as identifiers,
+    because these do not contain spaces. The project name is added as an
+    attribute.
+    """
     namespace = "project"
     create_namespace(entity.bundle, namespace)
 
-    for project in projects:
-        agent = entity.bundle.agent(namespace + ":" + project)
+    for tag in projects:
+        attributes = {}
+        if "projects" in TAGS:
+            attributes["attribute:name"] = TAGS.get_tag_value("projects", tag)
+        agent = entity.bundle.agent(f"{namespace}:{tag}", attributes)
         entity.wasAttributedTo(agent)
 
 
@@ -96,8 +117,8 @@ def get_recipe_provenance(
         create_namespace(provenance, namespace)
 
     entity = provenance.entity(
-        f"recipe:{filename}",
-        {  # type: ignore[arg-type]
+        f"recipe:{_local_part(filename)}",
+        {
             "attribute:description": documentation.get("description", ""),
             "attribute:references": str(documentation.get("references", [])),
         },
@@ -117,7 +138,7 @@ def get_task_provenance(
     provenance = ProvDocument()
     create_namespace(provenance, "task")
 
-    activity = provenance.activity("task:" + task.name)
+    activity = provenance.activity(f"task:{_local_part(task.name)}")
 
     trigger = recipe_entity
     provenance.update(recipe_entity.bundle)
@@ -169,9 +190,9 @@ class TrackedFile:
 
         self.attributes = copy.deepcopy(attributes)
 
-        self.provenance: ProvDocument | None = None
-        self.entity: ProvEntity | None = None
-        self.activity: ProvActivity | None = None
+        self.provenance = None
+        self.entity = None
+        self.activity = None
         self._ancestors = [] if ancestors is None else list(ancestors)
 
     @property
@@ -212,14 +233,10 @@ class TrackedFile:
         if self.provenance is None:
             msg = f"Provenance of {self} not initialized"
             raise ValueError(msg)
-        new = TrackedFile(self.filename, self.attributes)
+        new = TrackedFile(Path(self.filename), self.attributes)
         new.provenance = copy.deepcopy(self.provenance)
-        new.entity = new.provenance.get_record(  # type: ignore[assignment,union-attr]
-            self.entity.identifier,  # type: ignore[arg-type,union-attr]
-        )[0]
-        new.activity = new.provenance.get_record(  # type: ignore[assignment,union-attr]
-            self.activity.identifier,  # type: ignore[arg-type,union-attr]
-        )[0]
+        new.entity = new.provenance.get_record(self.entity.identifier)[0]
+        new.activity = new.provenance.get_record(self.activity.identifier)[0]
         return new
 
     @property
@@ -254,15 +271,12 @@ class TrackedFile:
     def _initialize_namespaces(self) -> None:
         """Initialize the namespaces."""
         for namespace in ("file", "attribute", "preprocessor", "task"):
-            create_namespace(
-                self.provenance,  # type: ignore[arg-type,union-attr]
-                namespace,
-            )
+            create_namespace(self.provenance, namespace)
 
     def _initialize_activity(self, activity: prov.model.ProvActivity) -> None:
         """Copy the preprocessor task activity."""
         self.activity = activity
-        self.provenance.update(activity.bundle)  # type: ignore[union-attr]
+        self.provenance.update(activity.bundle)  # type: ignore[attr-defined]
 
     def _initialize_entity(self) -> None:
         """Initialize the entity representing the file."""
@@ -281,9 +295,9 @@ class TrackedFile:
             for k, v in self.attributes.items()
             if k not in ("authors", "projects")
         }
-        self.entity = self.provenance.entity(  # type: ignore[union-attr]
-            f"file:{self.prov_filename}",
-            attributes,  # type: ignore[arg-type]
+        self.entity = self.provenance.entity(  # type: ignore[attr-defined]
+            f"file:{_local_part(self.prov_filename)}",
+            attributes,
         )
 
         attribute_to_authors(self.entity, self.attributes.get("authors", []))
@@ -300,7 +314,7 @@ class TrackedFile:
                     ancestor.restore_provenance()
                 else:
                     ancestor.initialize_provenance(activity)
-            self.provenance.update(ancestor.provenance)  # type: ignore[arg-type,union-attr]
+            self.provenance.update(ancestor.provenance)  # type: ignore[attr-defined]
             self.wasderivedfrom(ancestor)
 
     def wasderivedfrom(
@@ -316,10 +330,7 @@ class TrackedFile:
             msg = f"Provenance of {self} not initialized"
             raise ValueError(msg)
         self.provenance.update(other_entity.bundle)  # type: ignore[attr-defined, union-attr]
-        self.entity.wasDerivedFrom(  # type: ignore[union-attr]
-            other_entity,  # type: ignore[arg-type]
-            self.activity,
-        )
+        self.entity.wasDerivedFrom(other_entity, self.activity)
 
     def _select_for_include(self) -> dict[str, str]:
         attributes = {
@@ -369,13 +380,13 @@ class TrackedFile:
     def save_provenance(self) -> None:
         """Export provenance information."""
         self.provenance = ProvDocument(
-            records=set(self.provenance.records),  # type: ignore[union-attr]
-            namespaces=self.provenance.namespaces,  # type: ignore[union-attr]
+            records=set(self.provenance.records),  # type: ignore[attr-defined]
+            namespaces=self.provenance.namespaces,  # type: ignore[attr-defined]
         )
         self._include_provenance()
         with open(self.provenance_file, "wb") as file:
             # Create file with correct permissions before saving.
-            self.provenance.serialize(file, format="xml")
+            self.provenance.serialize(file, format="xml")  # type: ignore[attr-defined]
         self.activity = None
         self.entity = None
         self.provenance = None
@@ -386,12 +397,14 @@ class TrackedFile:
             self.provenance_file,
             format="xml",
         )
-        entity_uri = f"{ESMVALTOOL_URI_PREFIX}file{self.prov_filename}"
-        self.entity = self.provenance.get_record(entity_uri)[0]  # type: ignore[assignment]
+        entity_uri = (
+            f"{ESMVALTOOL_URI_PREFIX}file{_local_part(self.prov_filename)}"
+        )
+        self.entity = self.provenance.get_record(entity_uri)[0]  # type: ignore[attr-defined]
         # Find the associated activity
-        for rec in self.provenance.records:
+        for rec in self.provenance.records:  # type: ignore[attr-defined]
             if isinstance(rec, ProvDerivation):
-                if rec.args[0] == self.entity.identifier:  # type: ignore[union-attr]
+                if rec.args[0] == self.entity.identifier:  # type: ignore[attr-defined]
                     activity_id = rec.args[2]
-                    self.activity = self.provenance.get_record(activity_id)[0]  # type: ignore[assignment]
+                    self.activity = self.provenance.get_record(activity_id)[0]  # type: ignore[attr-defined]
                     break

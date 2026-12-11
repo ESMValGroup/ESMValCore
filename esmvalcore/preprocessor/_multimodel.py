@@ -10,11 +10,10 @@ grouped execution by passing a groupby keyword.
 
 from __future__ import annotations
 
-import logging
 from datetime import datetime
 from functools import reduce
 from pprint import pformat
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import cf_units
 import iris
@@ -26,6 +25,7 @@ from iris.coords import DimCoord
 from iris.cube import Cube, CubeList
 from iris.exceptions import MergeError
 from iris.util import equalise_attributes, new_axis
+from loguru import logger
 
 from esmvalcore.iris_helpers import (
     date2num,
@@ -40,11 +40,10 @@ from esmvalcore.preprocessor._supplementary_vars import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
     from esmvalcore.preprocessor import PreprocessorFile
 
-logger = logging.getLogger(__name__)
 
 CONCAT_DIM = "multi-model"
 
@@ -366,7 +365,7 @@ def _equalise_coordinate_metadata(cubes):
             if scalar_coord.var_name in scalar_coords_to_always_remove:
                 cube.remove_coord(scalar_coord)
                 logger.debug(
-                    "Removed scalar coordinate '%s' from cube %s",
+                    "Removed scalar coordinate '{}' from cube {}",
                     scalar_coord.var_name,
                     cube.summary(shorten=True),
                 )
@@ -583,7 +582,7 @@ def _multicube_statistics(
             for scalar_coord in cube.coords(dimensions=()):
                 cube.remove_coord(scalar_coord)
                 logger.debug(
-                    "Removed scalar coordinate '%s' from cube %s since "
+                    "Removed scalar coordinate '{}' from cube {} since "
                     "ignore_scalar_coords=True",
                     scalar_coord.var_name,
                     cube.summary(shorten=True),
@@ -610,7 +609,7 @@ def _multicube_statistics(
     combined_cube = None
     for statistic in statistics:
         stat_id = _get_stat_identifier(statistic)
-        logger.debug("Multicube statistics: computing: %s", stat_id)
+        logger.debug("Multicube statistics: computing: {}", stat_id)
 
         (operator, kwargs) = _get_operator_and_kwargs(statistic)
         (agg, agg_kwargs) = get_iris_aggregator(operator, **kwargs)
@@ -655,7 +654,7 @@ def _multiproduct_statistics(
         for product in products:
             statistics_product.wasderivedfrom(product)
 
-        logger.info("Generated %s", statistics_product)
+        logger.info("Generated {}", statistics_product)
         statistics_products.add(statistics_product)
 
     if not keep_input_datasets:
@@ -691,10 +690,10 @@ def _get_stat_identifier(statistic: str | dict) -> str:
 
 def multi_model_statistics(
     products: set[PreprocessorFile] | Iterable[Cube],
-    span: str,
+    span: Literal["overlap", "full"],
     statistics: list[str | dict],
     output_products: dict[str, PreprocessorFile] | None = None,
-    groupby: tuple | None = None,
+    groupby: Sequence[str] | None = None,
     keep_input_datasets: bool = True,
     ignore_scalar_coords: bool = False,
 ) -> dict | set:
@@ -771,7 +770,7 @@ def multi_model_statistics(
         Statistical operations to be computed, e.g., ``['mean', 'median']``.
         For some statistics like percentiles, it is also possible to pass
         additional keyword arguments, e.g., ``[{'operator': 'percentile',
-        'percent': 20}]``. All supported options are are given in
+        'percent': 20}]``. All supported options are given in
         :ref:`this table <supported_stat_operator>`.
     output_products:
         For internal use only. A dict with statistics names as keys and
@@ -842,7 +841,7 @@ def ensemble_statistics(
     products: set[PreprocessorFile] | Iterable[Cube],
     statistics: list[str | dict],
     output_products: dict[str, PreprocessorFile] | None,
-    span: str = "overlap",
+    span: Literal["overlap", "full"] = "overlap",
     ignore_scalar_coords: bool = False,
 ) -> dict | set:
     """Compute ensemble statistics.
@@ -860,7 +859,7 @@ def ensemble_statistics(
         Statistical operations to be computed, e.g., ``['mean', 'median']``.
         For some statistics like percentiles, it is also possible to pass
         additional keyword arguments, e.g., ``[{'operator': 'percentile',
-        'percent': 20}]``. All supported options are are given in
+        'percent': 20}]``. All supported options are given in
         :ref:`this table <supported_stat_operator>`.
     output_products:
         For internal use only. A dict with statistics names as keys and

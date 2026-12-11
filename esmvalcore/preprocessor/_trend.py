@@ -1,6 +1,8 @@
 """Preprocessor functions calculate trends from data."""
 
-import logging
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import dask.array as da
 import iris
@@ -12,7 +14,8 @@ from esmvalcore.preprocessor._shared import (
     preserve_float_dtype,
 )
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from iris.cube import Cube
 
 
 def _mask_xy(x_arr, y_arr):
@@ -83,7 +86,7 @@ def _set_trend_units(cube, coord):
 
 
 @preserve_float_dtype
-def linear_trend(cube, coordinate="time"):
+def linear_trend(cube: Cube, coordinate: str = "time") -> Cube:
     """Calculate linear trend of data along a given coordinate.
 
     The linear trend is defined as the slope of an ordinary linear regression.
@@ -143,7 +146,7 @@ def linear_trend(cube, coordinate="time"):
 
 
 @preserve_float_dtype
-def linear_trend_stderr(cube, coordinate="time"):
+def linear_trend_stderr(cube: Cube, coordinate: str = "time") -> Cube:
     """Calculate standard error of linear trend along a given coordinate.
 
     This gives the standard error (not confidence intervals!) of the trend

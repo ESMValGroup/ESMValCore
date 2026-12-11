@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import importlib
-import logging
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from iris.cube import CubeList
+from loguru import logger
 
 from esmvalcore.preprocessor._units import convert_units
 
@@ -18,8 +18,6 @@ if TYPE_CHECKING:
 
     from esmvalcore.preprocessor._derive._baseclass import DerivedVariableBase
     from esmvalcore.typing import Facets
-
-logger = logging.getLogger(__name__)
 
 
 def _get_all_derived_variables() -> dict[str, type[DerivedVariableBase]]:
@@ -48,24 +46,24 @@ ALL_DERIVED_VARIABLES: dict[str, type[DerivedVariableBase]] = (
 __all__ = list(ALL_DERIVED_VARIABLES)
 
 
-def get_required(short_name: str, project: str) -> list[Facets]:
+def get_required(facets: Facets) -> list[Facets]:
     """Return all required variables for derivation.
 
     Get all information (at least ``short_name``) required for derivation.
 
     Parameters
     ----------
-    short_name:
-        Short name of the variable to derive.
-    project:
-        Project of the variable to derive.
+    facets:
+        Facets of the derived variable.
 
     Returns
     -------
     list[esmvalcore.typing.Facets]
-        List of facets (including at least the key ``short_name``).
+        List of facets of required variables (including at least the key ``short_name``).
 
     """
+    facets = dict(facets)  # avoid modifying original facets
+    short_name = str(facets["short_name"])
     if short_name.lower() not in ALL_DERIVED_VARIABLES:
         msg = (
             f"Cannot derive variable '{short_name}': no derivation script "
@@ -73,7 +71,7 @@ def get_required(short_name: str, project: str) -> list[Facets]:
         )
         raise NotImplementedError(msg)
     DerivedVariable = ALL_DERIVED_VARIABLES[short_name.lower()]  # noqa: N806
-    return deepcopy(DerivedVariable().required(project))
+    return deepcopy(DerivedVariable().required(facets))
 
 
 def derive(
@@ -134,8 +132,8 @@ def derive(
         cube.units = units
     elif cube.units.is_no_unit() or cube.units.is_unknown():
         logger.warning(
-            "Units of cube after executing derivation script of '%s' are "
-            "'%s', automatically setting them to '%s'. This might lead to "
+            "Units of cube after executing derivation script of '{}' are "
+            "'{}', automatically setting them to '{}'. This might lead to "
             "incorrect data",
             short_name,
             cube.units,

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import os.path
 import warnings
 from collections.abc import Iterable
@@ -23,9 +22,6 @@ from esmvalcore.exceptions import (
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-
-logger = logging.getLogger(__name__)
 
 
 SEARCH_DATA_OPTIONS = (
@@ -243,6 +239,21 @@ def validate_check_level(value):
     return value
 
 
+LOG_LEVELS = ("debug", "info", "warning", "error", "critical")
+
+
+def validate_log_level(value: object) -> str:
+    """Validate the log level."""
+    level = validate_string(value).lower()
+    if level not in LOG_LEVELS:
+        msg = (
+            f"`{value}` is not a valid log level, possible values are "
+            f"{LOG_LEVELS}"
+        )
+        raise ValidationError(msg)
+    return level
+
+
 def validate_search_data(value):
     """Validate options for data search."""
     value = validate_string(value)
@@ -336,7 +347,7 @@ _validators = {
     "dask": validate_dict,
     "diagnostics": validate_diagnostics,
     "exit_on_warning": validate_bool,
-    "log_level": validate_string,
+    "log_level": validate_log_level,
     "logging": validate_dict,
     "max_datasets": validate_int_positive_or_none,
     "max_parallel_tasks": validate_int_or_none,

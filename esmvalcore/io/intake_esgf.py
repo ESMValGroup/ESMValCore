@@ -23,13 +23,13 @@ create a file with the following content in your configuration directory:
 from __future__ import annotations
 
 import copy
-import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import intake_esgf
 import intake_esgf.exceptions
 import isodate
+from loguru import logger
 
 from esmvalcore.dataset import _isglob, _ismatch
 from esmvalcore.io.local import _parse_period
@@ -46,8 +46,6 @@ __all__ = [
     "IntakeESGFDataSource",
     "IntakeESGFDataset",
 ]
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -79,7 +77,7 @@ class IntakeESGFDataset(DataElement):
             self.catalog.to_path_dict(minimal_keys=False, quiet=True)
         except intake_esgf.exceptions.DatasetLoadError:
             logger.error(
-                "Failed to download dataset '%s' from the ESGF. Error messages:\n%s",
+                "Failed to download dataset '{}' from the ESGF. Error messages:\n{}",
                 self.name,
                 self.catalog.session_log(),
             )
@@ -102,6 +100,11 @@ class IntakeESGFDataset(DataElement):
 
     def to_iris(self) -> iris.cube.CubeList:
         """Load the data as Iris cubes.
+
+        Cubes that iris loads for the reference surface of a derived
+        coordinate (e.g., surface air pressure for hybrid pressure
+        coordinates) are not returned, because they duplicate the auxiliary
+        coordinate of the cube that uses them.
 
         Returns
         -------
@@ -157,6 +160,14 @@ class IntakeESGFDataSource(DataSource):
         self.catalog.project = intake_esgf.projects.projects[
             self.project.lower()
         ]
+
+    @property
+    def searchable_facets(self) -> frozenset[str]:
+        """Facets that can be used to search for data.
+
+        These are the facets in :attr:`facets`.
+        """
+        return frozenset(self.facets)
 
     def find_data(self, **facets: FacetValue) -> list[IntakeESGFDataset]:
         """Find data.
@@ -242,9 +253,12 @@ class IntakeESGFDataSource(DataSource):
         }
         for _, row in self.catalog.df.iterrows():
             dataset_id = row["key"]
-            # Subset the catalog to a single dataset.
-            cat = copy.deepcopy(self.catalog)
+            # Subset the catalog to a single dataset. The indices are shared
+            # with the catalog of the data source instead of copied, because
+            # they remember the search results of all previous searches.
+            cat = copy.copy(self.catalog)
             cat.df = self.catalog.df[self.catalog.df.key == dataset_id]
+            cat.last_search = copy.deepcopy(self.catalog.last_search)
             # Ensure only the requested variable is included in the dataset.
             # https://github.com/esgf2-us/intake-esgf/blob/18437bff5ee75acaaceef63093101223b4692259/intake_esgf/catalog.py#L544-L552
             if "short_name" in normalized_facets:

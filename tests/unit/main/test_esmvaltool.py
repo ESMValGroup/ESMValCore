@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import logging
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest import mock
 
 import pytest
@@ -12,8 +15,11 @@ import esmvalcore.config._config_object
 import esmvalcore.config._logging
 import esmvalcore.io.esgf
 from esmvalcore import __version__
-from esmvalcore._main import HEADER, ESMValTool
+from esmvalcore._main import BANNER, ESMValTool, _color_banner, _color_links
 from esmvalcore.exceptions import InvalidConfigParameter, RecipeError
+
+if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
 
 LOGGER = logging.getLogger(__name__)
 
@@ -184,6 +190,40 @@ def test_run(mocker, session, search_data):
     )
 
 
+@pytest.mark.parametrize(
+    ("max_parallel_tasks", "expected"),
+    [(None, 8), (4, 4)],
+)
+def test_process_recipe_logs_n_processes(
+    mocker: MockerFixture,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    session: mock.MagicMock,
+    max_parallel_tasks: int | None,
+    expected: int,
+) -> None:
+    """Test that the log message uses the CPUs available to the process."""
+    recipe = tmp_path / "recipe_test.yml"
+    recipe.touch()
+    session.run_dir.mkdir(parents=True)
+    session["max_parallel_tasks"] = max_parallel_tasks
+    session["compress_netcdf"] = False
+    mocker.patch.object(esmvalcore._main.os, "cpu_count", return_value=256)
+    mocker.patch.object(
+        esmvalcore._task,
+        "available_cpu_count",
+        return_value=8,
+    )
+    mocker.patch("esmvalcore._recipe.recipe.read_recipe_file")
+
+    with caplog.at_level(logging.INFO, logger="esmvalcore._main"):
+        esmvalcore._main.process_recipe(recipe, session)
+
+    assert (
+        f"Running tasks using at most {expected} processes" in caplog.messages
+    )
+
+
 def test_run_session_dir_exists(session):
     program = ESMValTool()
     session.session_dir.mkdir(parents=True)
@@ -293,14 +333,15 @@ def test_header(
             cli_config_dir,
         )
 
-    assert len(caplog.messages) in [8, 9]
-    assert caplog.messages[0] == HEADER
-    assert caplog.messages[1] == "Package versions"
-    assert caplog.messages[2] == "----------------"
-    assert caplog.messages[3] == f"ESMValCore: {__version__}"
-    assert caplog.messages[4] == "MyEntry: v42.42.42"
-    assert caplog.messages[5] == "----------------"
-    assert caplog.messages[6] == "\n".join(
+    assert len(caplog.messages) in [9, 10]
+    assert caplog.messages[0] == BANNER
+    assert caplog.messages[1] == f"\n{esmvalcore._main.__doc__}\n"
+    assert caplog.messages[2] == "Package versions"
+    assert caplog.messages[3] == "----------------"
+    assert caplog.messages[4] == f"ESMValCore: {__version__}"
+    assert caplog.messages[5] == "MyEntry: v42.42.42"
+    assert caplog.messages[6] == "----------------"
+    assert caplog.messages[7] == "\n".join(
         [
             "Reading configuration files from:",
             f"{Path(esmvalcore.config.__file__).parent}/configurations/defaults (defaults)",
@@ -311,6 +352,24 @@ def test_header(
     # There might be a warning about ~/.esmvaltool/config-user.yml here.
     assert caplog.messages[-1] == (
         "Writing program log files to:\npath_to_log_file1\npath_to_log_file2"
+    )
+
+
+def test_color_banner() -> None:
+    """Test that each column gets its color and backslashes are escaped."""
+    markup = _color_banner("a \\\n_")
+    assert markup == "<fg #08519c>a</> <fg #2171b5>\\\\</>\n<fg #08519c>_</>"
+
+
+def test_color_links() -> None:
+    """Test that links are colored and tags in the text are escaped."""
+    markup = _color_links(
+        "See https://a.org/b/. <c> or (http://d.org), mail e.f@g.org.",
+    )
+    assert markup == (
+        "See <blue><u>https://a.org/b/</u></blue>. \\<c> or "
+        "(<blue><u>http://d.org</u></blue>), mail "
+        "<blue><u>e.f@g.org</u></blue>."
     )
 
 

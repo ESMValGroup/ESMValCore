@@ -1,12 +1,16 @@
 """Derivation of variable `lwp`."""
 
-import logging
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from iris import NameConstraint
+from loguru import logger
 
 from ._baseclass import DerivedVariableBase
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 LWP_ONLY_DATASETS = [
@@ -53,7 +57,7 @@ class DerivedVariable(DerivedVariableBase):
     """Derivation of variable `lwp`."""
 
     @staticmethod
-    def required(project):  # noqa: ARG004
+    def required(facets: Facets) -> list[Facets]:  # noqa: ARG004
         """Declare the variables needed for derivation."""
         return [
             {"short_name": "clwvi"},
@@ -82,8 +86,8 @@ class DerivedVariable(DerivedVariableBase):
             if all(
                 clwvi_cube.attributes.get(k) == v for k, v in dataset.items()
             ):
-                logger.info(
-                    "Assuming that variable clwvi from %s contains only liquid water",
+                logger.debug(
+                    "Assuming that variable clwvi from {} contains only liquid water",
                     ", ".join(f"{k}={v}" for k, v in dataset.items()),
                 )
                 lwp_cube = clwvi_cube
