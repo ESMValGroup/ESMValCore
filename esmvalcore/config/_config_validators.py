@@ -240,14 +240,11 @@ def validate_check_level(value):
 
 
 LOG_LEVELS = ("debug", "info", "warning", "error", "critical")
-_LOG_LEVEL_ALIASES = {"warn": "warning", "fatal": "critical"}
-"""Other names of log levels, as accepted by the :mod:`logging` module."""
 
 
 def validate_log_level(value: object) -> str:
     """Validate the log level."""
     level = validate_string(value).lower()
-    level = _LOG_LEVEL_ALIASES.get(level, level)
     if level not in LOG_LEVELS:
         msg = (
             f"`{value}` is not a valid log level, possible values are "

@@ -173,12 +173,10 @@ def generate_validator_testcases(valid):
                 ("debug", "debug"),
                 ("INFO", "info"),
                 ("Warning", "warning"),
-                ("warn", "warning"),
                 ("error", "error"),
                 ("CRITICAL", "critical"),
-                ("fatal", "critical"),
             ),
-            "fail": (None, 10, "fail", "notset", "trace"),
+            "fail": (None, 10, "fail", "notset", "trace", "warn", "fatal"),
         },
         {
             "validator": validate_search_data,
