@@ -1127,11 +1127,12 @@ The default settings are:
     search_connection:
       urls:
         - 'https://esgf-node.ornl.gov/esgf-1-5-bridge'
+        - 'https://esg-dn1.nsc.liu.se/esg-search'
+        - 'https://esgf.nci.org.au/esg-search'
+        # The following ESGF index nodes may have been retired:
         - 'https://esgf.ceda.ac.uk/esg-search'
         - 'https://esgf-data.dkrz.de/esg-search'
         - 'https://esgf-node.ipsl.upmc.fr/esg-search'
-        - 'https://esg-dn1.nsc.liu.se/esg-search'
-        - 'https://esgf.nci.org.au/esg-search'
         - 'https://esgf.nccs.nasa.gov/esg-search'
         - 'https://esgdata.gfdl.noaa.gov/esg-search'
       distrib: true
