@@ -2,10 +2,12 @@
 
 import logging
 import multiprocessing
+import os
 import re
 import subprocess
 import sys
 import textwrap
+import threading
 import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -13,6 +15,7 @@ from typing import TYPE_CHECKING
 import pytest
 from loguru import logger
 
+from esmvalcore.config import _logging
 from esmvalcore.config._logging import (
     _WARNINGS_SHOWN_IN_MAIN_LOG,
     _has_name,
@@ -293,3 +296,43 @@ def test_forked_worker_inherits_logging(
     main_log = (tmp_path / "main_log.txt").read_text(encoding="utf-8")
     assert main_log.count(" loguru\n") == 1
     assert main_log.count(" stdlib\n") == 1
+
+
+def test_log_warning_while_forking(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Test that warnings are written to stderr while the process forks."""
+    configure_logging(tmp_path, "info")
+    monkeypatch.setattr(_logging, "_FORK_IN_PROGRESS", threading.Event())
+    _logging._FORK_IN_PROGRESS.set()
+    _logging._log_warning("message", UserWarning, "file.py", 1)
+    configure_logging()  # Close the log files.
+    debug_log = (tmp_path / "main_log_debug.txt").read_text(encoding="utf-8")
+    assert "message" not in debug_log
+    assert capsys.readouterr().err == "file.py:1: UserWarning: message\n"
+
+
+def test_fork_multithreaded_process_does_not_deadlock(
+    tmp_path: Path,
+) -> None:
+    """Test that forking a multi-threaded process does not deadlock.
+
+    Python 3.12 warns about this while loguru holds its locks.
+    """
+    configure_logging(tmp_path, "info")
+    stop = threading.Event()
+    thread = threading.Thread(target=stop.wait)
+    thread.start()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("always", DeprecationWarning)
+            pid = os.fork()
+            if pid == 0:
+                os._exit(0)
+            os.waitpid(pid, 0)
+    finally:
+        stop.set()
+        thread.join()
+        configure_logging()  # Close the log files.
