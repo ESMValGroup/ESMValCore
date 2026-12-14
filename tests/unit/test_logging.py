@@ -319,17 +319,32 @@ def test_fork_multithreaded_process_does_not_deadlock(
 ) -> None:
     """Test that forking a multi-threaded process does not deadlock.
 
-    Python 3.12 warns about this while loguru holds its locks.
+    ``esmvaltool run`` forks worker processes to run tasks in parallel
+    while other threads are running, e.g. the one that logs resource
+    usage. Loguru acquires the locks of its handlers before a fork and
+    releases them after it. Python 3.12 warns about forking a
+    multi-threaded process in between, and :func:`configure_logging`
+    sends warnings to loguru, so without precautions the parent process
+    waits forever for a lock it holds itself. Python 3.13 and later warn
+    after the locks are released, so there this test passes regardless.
+
+    If this test hangs instead of passing, the deadlock is back.
     """
+    # Send warnings to loguru, like `esmvaltool run` does.
     configure_logging(tmp_path, "info")
+    # Start a thread so the process is multi-threaded and forking it warns.
     stop = threading.Event()
     thread = threading.Thread(target=stop.wait)
     thread.start()
     try:
         with warnings.catch_warnings():
+            # Make sure the warning is shown: deprecation warnings are
+            # ignored by default and shown once with the "default" action.
             warnings.simplefilter("always", DeprecationWarning)
             pid = os.fork()
             if pid == 0:
+                # Exit the child immediately, without running cleanup code
+                # inherited from the parent such as the `finally` below.
                 os._exit(0)
             os.waitpid(pid, 0)
     finally:
