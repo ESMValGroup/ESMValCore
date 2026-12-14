@@ -1024,37 +1024,52 @@ def anomalies(
     iris.cube.Cube
         Anomalies cube.
     """
-    # Copy the input cube to avoid modifying it.
+    # Copy the cube without copying its data, which would be inefficient
+    # for realized data, so adding the period coordinates does not modify
+    # the input cube.
     cube = cube.copy(cube.core_data())
     reference_cube = (
         cube if reference is None else extract_time(cube, **reference)
     )
-    mean_cube = climate_statistics(
+    reference_mean = climate_statistics(
         reference_cube,
         period=period,
         seasons=seasons,
     )
 
-    mean_data = _broadcast_reference(cube, mean_cube, period, seasons)
-    cube = cube.copy(cube.core_data() - mean_data)
+    reference_mean_data = _broadcast_reference(
+        cube,
+        reference_mean,
+        period,
+        seasons,
+    )
+    anomalies_cube = cube.copy(cube.core_data() - reference_mean_data)
 
     # standardize results or compute relative anomalies if requested
     if standardize:
-        cube_stddev = climate_statistics(
-            cube,
+        # Compute the standard deviation from the anomalies rather than from
+        # the cube: it is mathematically the same, but may be more accurate
+        # in float32.
+        anomalies_stddev = climate_statistics(
+            anomalies_cube,
             operator="std_dev",
             period=period,
             seasons=seasons,
         )
-        std_data = _broadcast_reference(cube, cube_stddev, period, seasons)
-        cube.data = cube.core_data() / std_data
-        cube.units = "1"
+        stddev_data = _broadcast_reference(
+            anomalies_cube,
+            anomalies_stddev,
+            period,
+            seasons,
+        )
+        anomalies_cube.data = anomalies_cube.core_data() / stddev_data
+        anomalies_cube.units = "1"
     elif relative:
-        cube.data = cube.core_data() / mean_data
-        cube.units = "1"
-        cube.convert_units("%")
+        anomalies_cube.data = anomalies_cube.core_data() / reference_mean_data
+        anomalies_cube.units = "1"
+        anomalies_cube.convert_units("%")
 
-    return cube
+    return anomalies_cube
 
 
 def _broadcast_reference(
