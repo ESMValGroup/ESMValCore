@@ -8,7 +8,7 @@ import sys
 import textwrap
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from loguru import logger
@@ -140,7 +140,8 @@ def test_intercept_handler_unknown_level() -> None:
 )
 def test_has_name(names: list[str], output: bool) -> None:
     """Test `_has_name`."""
-    assert _has_name({"name": "a.b.c"}, names) is output
+    record = cast("loguru.Record", {"name": "a.b.c"})
+    assert _has_name(record, names) is output
 
 
 @pytest.mark.parametrize(
@@ -156,7 +157,8 @@ def test_has_name(names: list[str], output: bool) -> None:
 )
 def test_is_external_warning(name: str, msg: str, output: bool) -> None:
     """Test `_is_external_warning`."""
-    assert _is_external_warning({"name": name, "message": msg}) is output
+    record = cast("loguru.Record", {"name": name, "message": msg})
+    assert _is_external_warning(record) is output
 
 
 def test_warnings_shown_in_main_log():

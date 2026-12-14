@@ -131,7 +131,7 @@ def load_data_sources(
                         f"'{data_source}' of type '{type(data_source)}'."
                     )
                     raise TypeError(msg)
-            data_sources.append(data_source)
+            data_sources.append(data_source)  # type: ignore[arg-type]
 
     if not data_sources:
         if project is None:

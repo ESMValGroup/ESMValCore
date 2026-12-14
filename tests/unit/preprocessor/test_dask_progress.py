@@ -76,8 +76,9 @@ def test_rich_progress_aligned(
 ) -> None:
     """Test that the Rich progress bars line up with the log messages."""
     configure_logging(console_log_level="info")
+    console_file = io.StringIO()
     console = rich.console.Console(
-        file=io.StringIO(),
+        file=console_file,
         width=200,
         color_system=None,
     )
@@ -88,7 +89,7 @@ def test_rich_progress_aligned(
     progress.add_task("progress", total=1)
     console.print(progress.make_tasks_table(progress.tasks))
     log_line = capsys.readouterr().out
-    bar_line = console.file.getvalue()
+    bar_line = console_file.getvalue()
     start = log_line.index("message")
     # Skip the time, which may differ by a second.
     assert (

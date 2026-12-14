@@ -391,7 +391,7 @@ def distance_metric(
         product.attributes["short_name"] = cube.var_name
         product.attributes["units"] = str(cube.units)
         if product != reference_product:
-            product.wasderivedfrom(reference_product)
+            product.wasderivedfrom(reference_product)  # type: ignore[arg-type]
 
         product.cubes = CubeList([cube])
         output_products.add(product)
@@ -607,7 +607,7 @@ def _get_emd(
     arr: np.ndarray,
     ref_arr: np.ndarray,
     bin_centers: np.ndarray,
-) -> np.ndarray:
+) -> float | np.ma.core.MaskedConstant:
     """Calculate Earth mover's distance (non-lazy)."""
     if np.ma.is_masked(arr) or np.ma.is_masked(ref_arr):
         return np.ma.masked  # this is safe because PMFs will be masked arrays
@@ -826,6 +826,6 @@ def _get_pvalue_from_ttest_ind(
     arr = np.ma.filled(arr, np.nan)
     ref_arr = np.ma.filled(ref_arr, np.nan)
 
-    t_test_result = ttest_ind(arr, ref_arr, axis=along_axes, **kwargs)
+    t_test_result = ttest_ind(arr, ref_arr, axis=along_axes, **kwargs)  # type: ignore[call-overload]
 
     return np.ma.masked_invalid(t_test_result.pvalue)
