@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from shutil import copyfile
 from typing import TYPE_CHECKING
 
 import iris
 import iris.coords
+import ncdata
+import ncdata.netcdf4
 import numpy as np
-from netCDF4 import Dataset
 
 from esmvalcore.cmor._fixes.common import SiconcFixScalarCoord
 from esmvalcore.cmor._fixes.fix import Fix
@@ -18,105 +18,126 @@ from esmvalcore.cmor._fixes.shared import (
     add_scalar_height_coord,
     fix_ocean_depth_coord,
 )
+from esmvalcore.iris_helpers import dataset_to_iris
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
+
+    from iris.cube import Cube
 
 
 class Cl(Fix):
     """Fixes for ``cl``."""
 
-    def _fix_formula_terms(
-        self,
-        file: str | Path,
-        output_dir: str | Path,
-        add_unique_suffix: bool = False,
-    ) -> Path:
+    @staticmethod
+    def _fix_formula_terms(dataset: ncdata.NcData) -> None:
         """Fix ``formula_terms`` attribute."""
-        new_path = self.get_fixed_filepath(
-            output_dir,
-            file,
-            add_unique_suffix=add_unique_suffix,
+        lev = dataset.variables["lev"]
+        lev.set_attrval("formula_terms", "p0: p0 a: a b: b ps: ps")
+        lev.set_attrval(
+            "standard_name",
+            "atmosphere_hybrid_sigma_pressure_coordinate",
         )
-        copyfile(file, new_path)
-        with Dataset(new_path, mode="a") as dataset:
-            dataset.variables["lev"].formula_terms = "p0: p0 a: a b: b ps: ps"
-            dataset.variables[
-                "lev"
-            ].standard_name = "atmosphere_hybrid_sigma_pressure_coordinate"
-        return new_path
+        lev.set_attrval("units", "1")
+        dataset.variables["lev_bnds"].attributes.pop("units")
+
+    @staticmethod
+    def _fix_level_order(dataset: ncdata.NcData) -> None:
+        """Store the levels and their bounds in the order of the CMOR table.
+
+        Depending on the version of the data, the bounds of ``a`` and ``b``
+        are stored in reverse order of the levels, the two bounds of each
+        level are swapped, both, or neither. The levels themselves are stored
+        either from the top or from the surface.
+
+        This puts the surface first and the two bounds of each level in
+        decreasing order, so the generic fix does not need to reverse the
+        levels. That would only swap the bounds of ``lev``, not those of
+        ``a`` and ``b``.
+        """
+        variables = dataset.variables
+        points = np.asarray(variables["a"].data + variables["b"].data)
+        bounds = np.asarray(
+            variables["a_bnds"].data + variables["b_bnds"].data,
+        )
+        # The bounds of the first level should contain its point.
+        reverse_bounds = not bounds[0].min() <= points[0] <= bounds[0].max()
+        if reverse_bounds:
+            for var_name in ("a_bnds", "b_bnds"):
+                var = variables[var_name]
+                var.data = var.data[::-1, :]
+            bounds = bounds[::-1]
+        # The surface, where a + b is largest, should be the first level.
+        if points[0] < points[1]:
+            for var in variables.values():
+                if "lev" in var.dimensions:
+                    var.data = var.data[
+                        tuple(
+                            slice(None, None, -1)
+                            if dim == "lev"
+                            else slice(None)
+                            for dim in var.dimensions
+                        )
+                    ]
+        # The two bounds of each level should be in decreasing order.
+        if bounds[0, 0] < bounds[0, 1]:
+            for var_name in ("a_bnds", "b_bnds"):
+                var = variables[var_name]
+                var.data = var.data[:, ::-1]
 
     def fix_file(
         self,
-        file: str | Path,
-        output_dir: str | Path,
-        add_unique_suffix: bool = False,
-    ) -> Path:
+        file: Path,
+        output_dir: Path,  # noqa: ARG002
+        add_unique_suffix: bool = False,  # noqa: ARG002
+    ) -> Path | Sequence[Cube]:
         """Fix hybrid pressure coordinate.
 
         Adds missing ``formula_terms`` attribute to file.
 
-        Note
-        ----
-        Fixing this with :mod:`iris` in ``fix_metadata`` or ``fix_data`` is
-        **not** possible, since the bounds of the vertical coordinates ``a``
-        and ``b`` are not present in the loaded :class:`iris.cube.CubeList`,
-        even when :func:`iris.load_raw` is used.
-
         Parameters
         ----------
-        file : str
+        file:
             Path to the original file.
-        output_dir: Path
+        output_dir:
             Output directory for fixed files.
-        add_unique_suffix: bool, optional (default: False)
+        add_unique_suffix:
             Adds a unique suffix to `output_dir` for thread safety.
 
         Returns
         -------
-        str
-            Path to the fixed file.
+        :
+            The fixed cube.
 
         """
-        new_path = self._fix_formula_terms(
+        dataset = ncdata.netcdf4.from_nc4(
             file,
-            output_dir,
-            add_unique_suffix=add_unique_suffix,
+            # Use iris-style chunks to avoid mismatching chunks between data
+            # and derived coordinates, as the latter are automatically rechunked
+            # by iris.
+            dim_chunks={
+                "time": "auto",
+                "lev": None,
+                "lat": None,
+                "lon": None,
+                "nbnd": None,
+            },
         )
-        with Dataset(new_path, mode="a") as dataset:
-            dataset.variables["a_bnds"][:] = dataset.variables["a_bnds"][
-                ::-1,
-                :,
-            ]
-            dataset.variables["b_bnds"][:] = dataset.variables["b_bnds"][
-                ::-1,
-                :,
-            ]
-        return new_path
+        self._fix_formula_terms(dataset)
+        self._fix_level_order(dataset)
 
-    def fix_metadata(self, cubes):
-        """Fix ``atmosphere_hybrid_sigma_pressure_coordinate``.
-
-        See discussion in #882 for more details on that.
-
-        Parameters
-        ----------
-        cubes : iris.cube.CubeList
-            Input cubes.
-
-        Returns
-        -------
-        iris.cube.CubeList
-
-        """
-        cube = self.get_cube_from_list(cubes)
-        lev_coord = cube.coord(var_name="lev")
-        a_coord = cube.coord(var_name="a")
-        b_coord = cube.coord(var_name="b")
-        lev_coord.points = a_coord.core_points() + b_coord.core_points()
-        lev_coord.bounds = a_coord.core_bounds() + b_coord.core_bounds()
-        lev_coord.units = "1"
-        return cubes
+        # Correct lev and lev_bnds data
+        lev = dataset.variables["lev"]
+        lev.data = dataset.variables["a"].data + dataset.variables["b"].data
+        lev_bnds = dataset.variables["lev_bnds"]
+        lev_bnds.data = (
+            dataset.variables["a_bnds"].data + dataset.variables["b_bnds"].data
+        )
+        # Remove 'title' attribute that duplicates long name
+        for var_name in dataset.variables:
+            dataset.variables[var_name].attributes.pop("title", None)
+        return [self.get_cube_from_list(dataset_to_iris(dataset, file))]
 
 
 Cli = Cl

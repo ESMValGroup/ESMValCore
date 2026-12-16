@@ -60,6 +60,16 @@ def test_tags_manager():
     assert dict_with_tags == {"section": (123, 345)}
 
 
+def test_tags_manager_replace_tags_in_dict_exclude():
+    """Test that excluded sections are not replaced."""
+    tags = TagsManager({"section": {"tag1": 123}, "other": {"tag2": 345}})
+
+    dct = {"section": ["tag1"], "other": ["tag2"]}
+    tags.replace_tags_in_dict(dct, exclude=("other",))
+
+    assert dct == {"section": (123,), "other": ["tag2"]}
+
+
 def test_tags_manager_fails():
     """Test TagsManager fails."""
     tags = TagsManager({"section": {"tag1": 123, "tag2": 345}})

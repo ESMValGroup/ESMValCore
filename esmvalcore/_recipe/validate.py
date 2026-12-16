@@ -18,12 +18,12 @@ import collections.abc
 import dataclasses
 import difflib
 import inspect
-import logging
 import typing
 from typing import TYPE_CHECKING, Literal
 
 import jsonschema
 import yaml
+from loguru import logger
 
 from esmvalcore._recipe._io import _parse_yaml
 from esmvalcore._recipe.json_schema import (
@@ -39,8 +39,6 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from esmvalcore.config import Config, Session
-
-logger = logging.getLogger(__name__)
 
 
 def _format_location(location: Iterable[str | int]) -> str:
@@ -394,9 +392,9 @@ def _run_checks(
         )
         try:
             issues.extend(find(recipe, **kwargs))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             name = find.__name__
-            logger.debug("Check %s failed", name, exc_info=True)
+            logger.opt(exception=True).debug("Check {} failed", name)
             issues.append(
                 RecipeIssue(
                     (),
@@ -427,7 +425,7 @@ def ensure_valid_recipe(
     session: Session | None = None,
 ) -> dict:
     """Load and validate a recipe, log the warnings, and raise if invalid."""
-    logger.debug("Validating recipe %s", path)
+    logger.debug("Validating recipe {}", path)
     recipe = None
     try:
         recipe = _parse_yaml(text)
@@ -437,7 +435,7 @@ def ensure_valid_recipe(
         issues = _validate(recipe, session)
     for issue in issues:
         if issue.severity == "warning":
-            logger.warning("Recipe %s: %s", path, issue)
+            logger.warning("Recipe {}: {}", path, issue)
     errors = [issue for issue in issues if issue.severity == "error"]
     if errors:
         msg = f"Recipe {path} is invalid:\n" + "\n".join(
