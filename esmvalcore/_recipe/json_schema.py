@@ -115,6 +115,7 @@ def _diagnostic_schema() -> JSONSchema:
                 "items": {"$ref": "#/definitions/dataset"},
             },
         },
+        "required": ["scripts"],
     }
 
 

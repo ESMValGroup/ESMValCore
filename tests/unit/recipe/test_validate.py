@@ -133,8 +133,10 @@ def test_validate_recipe_missing_section(key: str, message: str) -> None:
 def test_validate_recipe_missing_keys() -> None:
     recipe = yaml.safe_load(get_test_recipe("example"))
     recipe["documentation"] = {"title": "Example"}
+    del recipe["diagnostics"]["example"]["scripts"]
     assert [str(i) for i in _issues(recipe)] == [
         ("documentation: missing required keys 'description', 'authors'."),
+        "diagnostics > example: missing required key 'scripts'.",
     ]
 
 

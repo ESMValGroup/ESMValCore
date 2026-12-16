@@ -117,9 +117,6 @@ def ncl_version() -> None:
 def diagnostics(diags: dict[str, dict[str, Any]]) -> None:
     """Check diagnostics in recipe."""
     for name, diagnostic in diags.items():
-        if "scripts" not in diagnostic:
-            msg = f"Missing scripts section in diagnostic '{name}'."
-            raise RecipeError(msg)
         variable_names = tuple(diagnostic.get("variables", {}))
         scripts = diagnostic.get("scripts")
         if scripts is None:
