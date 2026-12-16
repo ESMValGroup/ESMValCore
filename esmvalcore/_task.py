@@ -19,7 +19,7 @@ import time
 from copy import deepcopy
 from pathlib import Path
 from shutil import which
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import dask
 import dask.config
@@ -30,6 +30,7 @@ from loguru import logger
 
 from esmvalcore._citation import _write_citation_files
 from esmvalcore._provenance import TrackedFile, get_task_provenance
+from esmvalcore.config import CFG
 from esmvalcore.config._dask import get_distributed_client
 from esmvalcore.config._diagnostics import DIAGNOSTICS, TAGS
 from esmvalcore.config._logging import _log_task, configure_logging
@@ -938,7 +939,8 @@ class TaskSet(set):
             """Assume a task is done if it not scheduled or running."""
             return not (task in scheduled or task in running)
 
-        with multiprocessing.Manager() as manager:
+        context = _get_multiprocessing_context()
+        with context.Manager() as manager:
             # Use a lock to avoid overloading the Dask workers by making only
             # one :class:`esmvalcore.preprocessor.PreprocessingTask` submit its
             # data save task graph to the distributed scheduler at a time.
@@ -949,20 +951,11 @@ class TaskSet(set):
                 None if scheduler_address is None else manager.Lock()
             )
 
-            with (
-                dask.config.set(dask_config),
-                multiprocessing.Pool(
-                    processes=max_parallel_tasks,
-                    # Worker processes started with "fork" inherit the log
-                    # configuration, others need to configure it themselves.
-                    initializer=(
-                        None
-                        if multiprocessing.get_start_method() == "fork"
-                        else configure_logging
-                    ),
-                    initargs=(session.run_dir, session["log_level"]),
-                ) as pool,
-            ):
+            with context.Pool(
+                processes=max_parallel_tasks,
+                initializer=_initialize_worker,
+                initargs=(session, dask.config.config | dask_config),
+            ) as pool:
                 while scheduled or running:
                     # Submit new tasks to pool
                     for task in sorted(scheduled, key=lambda t: t.priority):
@@ -1012,6 +1005,30 @@ class TaskSet(set):
                 logger.info("Successfully completed all tasks.")
                 pool.close()
                 pool.join()
+
+
+def _get_multiprocessing_context() -> multiprocessing.context.BaseContext:
+    """Get the context used to start worker processes.
+
+    This is the default context of the platform, except that "forkserver" is
+    used instead of "fork", because forking a multi-threaded process can
+    deadlock.
+    """
+    # This function can be removed once Python 3.14 is the lowest supported
+    # version, because "fork" is no longer the default on any platform there.
+    method = multiprocessing.get_start_method()
+    return multiprocessing.get_context(
+        "forkserver" if method == "fork" else method,
+    )
+
+
+def _initialize_worker(session: Session, dask_config: dict[str, Any]) -> None:
+    """Configure a worker process, as it does not inherit configuration."""
+    configure_logging(session.run_dir, session["log_level"])
+    # This also updates the global `esmvalcore.cmor.table.CMOR_TABLES`.
+    # Refer to https://github.com/ESMValGroup/ESMValCore/issues/2954.
+    CFG.update(session)
+    dask.config.set(dask_config)
 
 
 def _copy_results(task, future):

@@ -7,9 +7,7 @@ import contextvars
 import datetime as dt
 import inspect
 import logging
-import os
 import sys
-import threading
 import warnings
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -19,6 +17,7 @@ from loguru import logger
 import esmvalcore.exceptions
 
 if TYPE_CHECKING:
+    import os
     from collections.abc import Generator, Iterable
 
     from loguru import Record
@@ -194,15 +193,6 @@ class _InterceptHandler(logging.Handler):
         ).opt(exception=record.exc_info).log(level, record.getMessage())
 
 
-_FORK_IN_PROGRESS = threading.Event()
-"""Set while the process forks, see :func:`os.register_at_fork`."""
-os.register_at_fork(
-    before=_FORK_IN_PROGRESS.set,
-    after_in_parent=_FORK_IN_PROGRESS.clear,
-    after_in_child=_FORK_IN_PROGRESS.clear,
-)
-
-
 def _log_warning(
     message: Warning | str,
     category: type[Warning],
@@ -213,12 +203,6 @@ def _log_warning(
 ) -> None:
     """Send warnings to loguru, like :func:`logging.captureWarnings`."""
     text = warnings.formatwarning(message, category, filename, lineno, line)
-    if _FORK_IN_PROGRESS.is_set():
-        # Loguru holds the locks of its handlers while the process forks, so
-        # logging now would deadlock. This happens on Python 3.12, which
-        # warns about forking a multi-threaded process before releasing them.
-        sys.stderr.write(text)
-        return
     logger.patch(
         lambda r: r.update(name="py.warnings", line=lineno),
     ).warning(text.rstrip())
