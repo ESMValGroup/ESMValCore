@@ -1,7 +1,8 @@
 """Tests for logging config submodule."""
 
+from __future__ import annotations
+
 import logging
-import multiprocessing
 import re
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from typing import TYPE_CHECKING
 import pytest
 from loguru import logger
 
+from esmvalcore._task import _get_multiprocessing_context, _initialize_worker
 from esmvalcore.config._logging import (
     _WARNINGS_SHOWN_IN_MAIN_LOG,
     _has_name,
@@ -24,6 +26,8 @@ from esmvalcore.exceptions import ESMValCoreUserWarning
 
 if TYPE_CHECKING:
     import loguru
+
+    from esmvalcore.config import Session
 
 
 @pytest.mark.parametrize("level", ["INFO", "DEBUG"])
@@ -278,18 +282,23 @@ def _log_in_worker() -> None:
     logging.getLogger("esmvalcore.test").info("stdlib")
 
 
-def test_forked_worker_inherits_logging(
+def test_worker_logs_once(
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+    session: Session,
 ) -> None:
-    """Test that forked workers log once without configuring logging."""
+    """Test that messages logged by worker processes are logged once."""
     # Remove the handlers that earlier calls of `configure_logging` added.
     monkeypatch.setattr(logging.getLogger(), "handlers", [])
-    context = multiprocessing.get_context("fork")
-    configure_logging(tmp_path, "info")
-    with context.Pool(processes=1) as pool:
+    context = _get_multiprocessing_context()
+    session.run_dir.mkdir(parents=True)
+    configure_logging(session.run_dir, "info")
+    with context.Pool(
+        processes=1,
+        initializer=_initialize_worker,
+        initargs=(session, {}),
+    ) as pool:
         pool.apply(_log_in_worker)
     configure_logging()  # Close the log files.
-    main_log = (tmp_path / "main_log.txt").read_text(encoding="utf-8")
+    main_log = (session.run_dir / "main_log.txt").read_text(encoding="utf-8")
     assert main_log.count(" loguru\n") == 1
     assert main_log.count(" stdlib\n") == 1
