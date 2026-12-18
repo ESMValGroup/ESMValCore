@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import copy
 import itertools
-import logging
 import os
 import os.path
 import re
@@ -56,11 +55,15 @@ import iris.cube
 import iris.fileformats.cf
 import isodate
 from cf_units import Unit
+from loguru import logger
 from netCDF4 import Dataset
 
 import esmvalcore.io.protocol
 from esmvalcore.exceptions import ESMValCoreDeprecationWarning
-from esmvalcore.iris_helpers import ignore_warnings_context
+from esmvalcore.iris_helpers import (
+    _remove_formula_term_cubes,
+    ignore_warnings_context,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -68,8 +71,6 @@ if TYPE_CHECKING:
     from netCDF4 import Variable
 
     from esmvalcore.typing import Facets, FacetValue
-
-logger = logging.getLogger(__name__)
 
 
 def _get_from_pattern(
@@ -574,7 +575,7 @@ class LocalDataSource(esmvalcore.io.protocol.DataSource):
         self.debug_info = "No files found matching glob pattern " + "\n".join(
             str(g) for g in globs
         )
-        logger.debug("Looking for files matching %s", globs)
+        logger.debug("Looking for files matching {}", globs)
 
         files: list[LocalFile] = []
         for glob_ in globs:
@@ -677,7 +678,7 @@ class LocalDataSource(esmvalcore.io.protocol.DataSource):
                 else "it cannot be read from file name"
             )
             logger.debug(
-                "Opening file %s to determine time range because %s",
+                "Opening file {} to determine time range because {}",
                 file,
                 reason,
             )
@@ -991,6 +992,11 @@ class LocalFile(type(Path()), esmvalcore.io.protocol.DataElement):  # type: igno
     def to_iris(self) -> iris.cube.CubeList:
         """Load the data as Iris cubes.
 
+        Cubes that iris loads for the reference surface of a derived
+        coordinate (e.g., surface air pressure for hybrid pressure
+        coordinates) are not returned, because they duplicate the auxiliary
+        coordinate of the cube that uses them.
+
         Returns
         -------
         iris.cube.CubeList
@@ -1006,6 +1012,8 @@ class LocalFile(type(Path()), esmvalcore.io.protocol.DataElement):  # type: igno
                 cubes = iris.load(file, callback=_restore_lat_lon_units)
             else:
                 cubes = iris.load_raw(file, callback=_restore_lat_lon_units)
+
+        cubes = _remove_formula_term_cubes(cubes)
 
         for cube in cubes:
             cube.attributes.globals["source_file"] = str(file)

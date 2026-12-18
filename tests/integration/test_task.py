@@ -10,6 +10,7 @@ from multiprocessing.pool import ThreadPool
 from typing import TYPE_CHECKING
 from unittest.mock import sentinel
 
+import dask
 import pytest
 import yaml
 
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from pytest_mock import MockerFixture
+
+    from esmvalcore.config import Session
 
 
 class MockBaseTask(BaseTask):
@@ -86,20 +89,19 @@ def get_distributed_client_mock(client):
 @pytest.mark.parametrize(
     ("mpmethod", "max_parallel_tasks"),
     [
-        ("fork", 1),
-        ("fork", 2),
-        ("fork", 15),
-        ("fork", None),
+        ("forkserver", 1),  # runs sequentially, without starting processes
+        ("forkserver", 2),
+        ("forkserver", None),
         ("spawn", 2),
     ],
 )
 def test_run_tasks(
-    monkeypatch,
-    session,
-    max_parallel_tasks,
-    example_tasks,
-    mpmethod,
-):
+    monkeypatch: pytest.MonkeyPatch,
+    session: Session,
+    max_parallel_tasks: int | None,
+    example_tasks: TaskSet,
+    mpmethod: str,
+) -> None:
     """Check that tasks are run correctly."""
     monkeypatch.setattr(
         esmvalcore._task,
@@ -107,9 +109,9 @@ def test_run_tasks(
         get_distributed_client_mock(None),
     )
     monkeypatch.setattr(
-        esmvalcore._task.multiprocessing,
-        "Pool",
-        multiprocessing.get_context(mpmethod).Pool,
+        esmvalcore._task,
+        "_get_multiprocessing_context",
+        lambda: multiprocessing.get_context(mpmethod),
     )
     session["max_parallel_tasks"] = max_parallel_tasks
     example_tasks.run(session=session)
@@ -117,6 +119,53 @@ def test_run_tasks(
     for task in example_tasks:
         print(task.name, task.output_files)
         assert task.output_files
+
+
+@pytest.mark.parametrize(
+    ("default", "expected"),
+    [
+        ("fork", "forkserver"),
+        ("forkserver", "forkserver"),
+        ("spawn", "spawn"),
+    ],
+)
+def test_get_multiprocessing_context(
+    mocker: MockerFixture,
+    default: str,
+    expected: str,
+) -> None:
+    """Check that worker processes are never started with "fork"."""
+    mocker.patch.object(
+        esmvalcore._task.multiprocessing,
+        "get_start_method",
+        return_value=default,
+    )
+    context = esmvalcore._task._get_multiprocessing_context()
+    assert context.get_start_method() == expected
+
+
+class DaskConfigTask(BaseTask):
+    """Task that returns the Dask configuration it runs with."""
+
+    def _run(self, input_files: list[str], session: Session) -> list[str]:
+        return [dask.config.get("scheduler"), dask.config.get("num_workers")]
+
+
+def test_run_parallel_uses_dask_config(
+    mocker: MockerFixture,
+    session: Session,
+) -> None:
+    """Check that workers use the Dask config and computed thread limit."""
+    mocker.patch.object(
+        TaskSet,
+        "_get_dask_config",
+        return_value={"num_workers": 3},
+    )
+    session["max_parallel_tasks"] = 2
+    task = DaskConfigTask(name="test")
+    with dask.config.set(scheduler="threads", num_workers=None):
+        TaskSet([task])._run_parallel(None, session)
+    assert task.output_files == ["threads", 3]
 
 
 def test_diag_task_updated_with_address(
@@ -176,7 +225,19 @@ def test_runner_uses_priority(monkeypatch, session, runner, example_tasks):
         return [f"{self.name}_test.nc"]
 
     monkeypatch.setattr(MockBaseTask, "_run", _run)
-    monkeypatch.setattr(esmvalcore._task.multiprocessing, "Pool", ThreadPool)
+    context = multiprocessing.get_context("spawn")
+    monkeypatch.setattr(context, "Pool", ThreadPool)
+    monkeypatch.setattr(
+        esmvalcore._task,
+        "_get_multiprocessing_context",
+        lambda: context,
+    )
+    # The "worker" is a thread, so do not change the global configuration.
+    monkeypatch.setattr(
+        esmvalcore._task,
+        "_initialize_worker",
+        lambda *_: None,
+    )
 
     runner(example_tasks, session=session)
     print(order)
