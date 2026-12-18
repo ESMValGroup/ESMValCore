@@ -1,5 +1,6 @@
 """Auxiliary derivation functions used for multiple variables."""
 
+from collections.abc import Iterable
 from copy import deepcopy
 
 import iris
@@ -8,6 +9,7 @@ from iris import NameConstraint
 from scipy import constants
 
 from esmvalcore.iris_helpers import ignore_iris_vague_metadata_warnings
+from esmvalcore.typing import Facets
 
 
 def cloud_area_fraction(cubes, tau_constraint, plev_constraint):
@@ -221,3 +223,20 @@ def _get_pressure_level_widths(array, air_pressure_axis=1):
 
     # Calculate level widths
     return -np.diff(array_centers, axis=air_pressure_axis)
+
+
+def _get_suitable_branding_suffix(
+    facets: Facets,
+    default_branding_suffix: str,
+    branding_suffixes: Iterable[str],
+) -> str:
+    """Get suitable branding suffix."""
+    branding_suffix = str(
+        facets.get(
+            "branding_suffix",
+            default_branding_suffix,
+        ),
+    )
+    if branding_suffix not in branding_suffixes:
+        branding_suffix = default_branding_suffix
+    return branding_suffix

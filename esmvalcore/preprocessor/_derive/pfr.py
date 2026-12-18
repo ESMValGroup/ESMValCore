@@ -77,9 +77,8 @@ class DerivedVariable(DerivedVariableBase):
                 )
             except iris.exceptions.ConstraintMismatchError as exc:
                 msg = (
-                    "Derivation of permafrost extent failed due to missing "
-                    "variable soil moisture (mrsos (CMIP5/CMIP6) or mrsol "
-                    "(CMIP7))."
+                    "Derivation of 'pfr' failed due to missing required "
+                    "variables (mrsos (CMIP5/CMIP6) or mrsol (CMIP7))."
                 )
                 raise ValueError(msg) from exc
 

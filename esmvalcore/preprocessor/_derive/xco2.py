@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from iris import Constraint
 
 from ._baseclass import DerivedVariableBase
-from ._shared import column_average
+from ._shared import _get_suitable_branding_suffix, column_average
 
 if TYPE_CHECKING:
     from esmvalcore.typing import Facets
@@ -27,17 +27,16 @@ class DerivedVariable(DerivedVariableBase):
             # If branding_suffix was set in recipe and is one of the valid
             # options, use that. If not, use "tavg-p19-hxy-air".
             default_branding_suffix = "tavg-p19-hxy-air"
-            branding_suffix = facets.get(
-                "branding_suffix",
-                default_branding_suffix,
-            )
             valid_branding_suffixes = (
                 "tavg-p19-hxy-air",
                 "tavg-p19-hxy-u",
                 "tavg-al-hxy-u",
             )
-            if branding_suffix not in valid_branding_suffixes:
-                branding_suffix = default_branding_suffix
+            branding_suffix = _get_suitable_branding_suffix(
+                facets,
+                default_branding_suffix,
+                valid_branding_suffixes,
+            )
 
             # Last element of 19-level suffix "tavg-p19-hxy-xxx" differs for
             # hus and co2/zg

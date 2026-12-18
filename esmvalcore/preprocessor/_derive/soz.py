@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING
 import dask.array as da
 import iris
 
+from esmvalcore.preprocessor._derive._shared import (
+    _get_suitable_branding_suffix,
+)
+
 from ._baseclass import DerivedVariableBase
 from .toz import DerivedVariable as Toz
 from .toz import add_longitude_coord, interpolate_hybrid_plevs
@@ -34,23 +38,19 @@ class DerivedVariable(DerivedVariableBase):
             # For CMIP7, there are three options for the branding_suffix of the
             # 3-dim variable o3: tavg-p19-hxy-air, tavg-p39-hy-air and tavg-al-hxy-u.
             # Here, we need o3 on pressure levels.
-            valid_options = ["tavg-p19-hxy-air", "tavg-p39-hy-u"]
-
-            # check if branding_suffix was set in recipe
-            # if not, we use the 19-level suffix ("p19")
-            if "branding_suffix" in facets:
-                o3suffix = facets["branding_suffix"]
-            else:
-                o3suffix = valid_options[0]
-
-            # make sure branding_suffix is one of the valid options
-            if o3suffix not in valid_options:
-                o3suffix = valid_options[0]
-
+            # If branding_suffix was set in recipe and is one of the valid
+            # options, use that. If not, use "tavg-p19-hxy-air".
+            default_branding_suffix = "tavg-p19-hxy-air"
+            valid_branding_suffixes = ("tavg-p19-hxy-air", "tavg-p39-hy-u")
+            branding_suffix = _get_suitable_branding_suffix(
+                facets,
+                default_branding_suffix,
+                valid_branding_suffixes,
+            )
             required = [
                 {
                     "short_name": "o3",
-                    "branding_suffix": o3suffix,
+                    "branding_suffix": branding_suffix,
                     "mip": "atmosChem",
                 },
             ]

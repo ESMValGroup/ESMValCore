@@ -1,0 +1,31 @@
+"""Test derivation of `clhmtisccp`."""
+
+import pytest
+
+from esmvalcore.preprocessor._derive import clhmtisccp
+from esmvalcore.typing import Facets
+
+
+@pytest.mark.parametrize(
+    ("project", "out"),
+    [
+        ("OBS", [{"short_name": "clisccp"}]),
+        ("CMIP5", [{"short_name": "clisccp"}]),
+        ("CMIP6", [{"short_name": "clisccp"}]),
+        (
+            "CMIP7",
+            [
+                {
+                    "short_name": "clisccp",
+                    "branding_suffix": "tavg-p7c-hxy-air",
+                    "mip": "atmos",
+                },
+            ],
+        ),
+    ],
+)
+def test_required(project: str, out: list[Facets]) -> None:
+    """Test function ``required``."""
+    derived_var = clhmtisccp.DerivedVariable()
+    output = derived_var.required({"project": project})
+    assert output == out

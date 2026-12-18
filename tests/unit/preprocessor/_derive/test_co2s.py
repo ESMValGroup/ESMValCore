@@ -2,10 +2,37 @@
 
 import dask.array as da
 import iris
+import iris.cube
 import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive import co2s
+from esmvalcore.typing import Facets
+
+
+@pytest.mark.parametrize(
+    ("project", "out"),
+    [
+        ("OBS", [{"short_name": "co2"}, {"short_name": "ps"}]),
+        ("CMIP5", [{"short_name": "co2"}, {"short_name": "ps"}]),
+        ("CMIP6", [{"short_name": "co2"}, {"short_name": "ps"}]),
+        (
+            "CMIP7",
+            [
+                {
+                    "short_name": "co2",
+                    "branding_suffix": "tavg-h2m-hxy-u",
+                    "mip": "atmos",
+                },
+            ],
+        ),
+    ],
+)
+def test_required(project: str, out: list[Facets]) -> None:
+    """Test function ``required``."""
+    derived_var = co2s.DerivedVariable()
+    output = derived_var.required({"project": project})
+    assert output == out
 
 
 def get_coord_spec(include_plev=True):
@@ -115,7 +142,7 @@ def unmasked_cubes():
     return iris.cube.CubeList([co2_cube, ps_cube])
 
 
-def test_co2_calculate_masked_cubes(masked_cubes):
+def test_co2s_calculate_masked_cubes(masked_cubes):
     """Test function ``calculate`` with masked cube."""
     derived_var = co2s.DerivedVariable()
     out_cube = derived_var.calculate(masked_cubes)
@@ -133,7 +160,7 @@ def test_co2_calculate_masked_cubes(masked_cubes):
     )
 
 
-def test_co2_calculate_unmasked_cubes(unmasked_cubes):
+def test_co2s_calculate_unmasked_cubes(unmasked_cubes):
     """Test function ``calculate`` with unmasked cube."""
     derived_var = co2s.DerivedVariable()
     out_cube = derived_var.calculate(unmasked_cubes)
@@ -149,3 +176,21 @@ def test_co2_calculate_unmasked_cubes(unmasked_cubes):
         plev_coord.points,
         [[[105000.0, 50000.0], [95000.0, 60000.0]]],
     )
+
+
+def test_co2s_calculate_cmip7():
+    cube = iris.cube.Cube(
+        0.0,
+        standard_name="mole_fraction_of_carbon_dioxide_in_air",
+    )
+    derived_var = co2s.DerivedVariable()
+    out_cube = derived_var.calculate(iris.cube.CubeList([cube]))
+    assert out_cube == cube
+
+
+def test_co2s_calculate_fail() -> None:
+    cube = iris.cube.Cube(0.0)
+    derived_var = co2s.DerivedVariable()
+    msg = r"Derivation of 'co2s' failed"
+    with pytest.raises(ValueError, match=msg):
+        derived_var.calculate(iris.cube.CubeList([cube]))

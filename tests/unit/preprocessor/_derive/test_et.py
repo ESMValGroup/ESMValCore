@@ -6,6 +6,33 @@ import pytest
 from cf_units import Unit
 
 from esmvalcore.preprocessor._derive import et
+from esmvalcore.typing import Facets
+
+
+@pytest.mark.parametrize(
+    ("project", "out"),
+    [
+        ("OBS", [{"short_name": "hfls", "mip": "Amon"}]),
+        ("CMIP5", [{"short_name": "hfls", "mip": "Amon"}]),
+        ("CMIP6", [{"short_name": "hfls", "mip": "Amon"}]),
+        (
+            "CMIP7",
+            [
+                {
+                    "short_name": "hfls",
+                    "branding_suffix": "tavg-u-hxy-u",
+                    "mip": "atmos",
+                    "frequency": "mon",
+                },
+            ],
+        ),
+    ],
+)
+def test_required(project: str, out: list[Facets]) -> None:
+    """Test function ``required``."""
+    derived_var = et.DerivedVariable()
+    output = derived_var.required({"project": project})
+    assert output == out
 
 
 @pytest.fixture

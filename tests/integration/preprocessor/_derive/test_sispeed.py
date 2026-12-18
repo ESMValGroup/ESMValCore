@@ -9,6 +9,7 @@ from iris.coords import AuxCoord
 from iris.cube import Cube, CubeList
 
 from esmvalcore.preprocessor._derive.sispeed import DerivedVariable
+from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(
@@ -34,7 +35,7 @@ from esmvalcore.preprocessor._derive.sispeed import DerivedVariable
         ("OBS", [{"short_name": "usi"}, {"short_name": "vsi"}]),
     ],
 )
-def test_required(project, out):
+def test_required(project: str, out: list[Facets]) -> None:
     """Test function ``required``."""
     derived_var = DerivedVariable()
     output = derived_var.required({"project": project})

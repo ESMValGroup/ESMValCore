@@ -6,6 +6,7 @@ import pytest
 from cf_units import Unit
 
 from esmvalcore.preprocessor._derive import ctotal
+from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(
@@ -42,7 +43,7 @@ from esmvalcore.preprocessor._derive import ctotal
         ),
     ],
 )
-def test_required(project, out):
+def test_required(project: str, out: list[Facets]) -> None:
     """Test function ``required``."""
     derived_var = ctotal.DerivedVariable()
     output = derived_var.required({"project": project})

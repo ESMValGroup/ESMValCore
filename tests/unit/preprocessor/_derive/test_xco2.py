@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive import xco2
+from esmvalcore.typing import Facets
 
 from .test_shared import get_cube
 
@@ -140,7 +141,7 @@ AL_REQUIRED_VARS = [
         ),
     ],
 )
-def test_xco2_required(facets, required_vars):
+def test_required(facets: Facets, required_vars: list[Facets]) -> None:
     """Test function ``required``."""
     output = xco2.DerivedVariable().required(facets)
     assert output == required_vars

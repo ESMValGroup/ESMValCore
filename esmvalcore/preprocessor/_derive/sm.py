@@ -42,7 +42,7 @@ class DerivedVariable(DerivedVariableBase):
         20 deg C).
 
         """
-        try:  # CMIP5, CMIP6
+        try:
             mrsos_cube = cubes.extract_cube(
                 NameConstraint(var_name="mrsos"),
             )
@@ -53,8 +53,8 @@ class DerivedVariable(DerivedVariableBase):
                 )
             except ConstraintMismatchError as exc:
                 msg = (
-                    "Derivation of variable sm failed due to missing "
-                    "soil moisture (mrsos (CMIP5/CMIP6) or mrsol (CMIP7))."
+                    "Derivation of variable 'sm' failed due to missing "
+                    "required variables (mrsos (CMIP5/CMIP6) or mrsol (CMIP7))."
                 )
                 raise ValueError(msg) from exc
 

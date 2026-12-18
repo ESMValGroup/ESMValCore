@@ -53,8 +53,8 @@ class DerivedVariable(DerivedVariableBase):
                 sic = cubes.extract_cube(Constraint(name="siconc"))
             except iris.exceptions.ConstraintMismatchError as exc:
                 msg = (
-                    "Derivation of siextent failed due to missing variables "
-                    "sic and siconc."
+                    "Derivation of variable 'siextent' failed due to missing "
+                    "required variables (sic and siconc)."
                 )
                 raise ValueError(msg) from exc
 

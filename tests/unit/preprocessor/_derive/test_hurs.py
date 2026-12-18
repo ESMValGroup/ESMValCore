@@ -6,6 +6,42 @@ import pytest
 from iris.cube import Cube, CubeList
 
 from esmvalcore.preprocessor._derive import hurs
+from esmvalcore.typing import Facets
+
+
+@pytest.mark.parametrize(
+    ("project", "out"),
+    [
+        (
+            "CMIP5",
+            [{"short_name": "tdps"}, {"short_name": "tas"}],
+        ),
+        (
+            "CMIP6",
+            [{"short_name": "tdps"}, {"short_name": "tas"}],
+        ),
+        (
+            "CMIP7",
+            [
+                {
+                    "short_name": "tdps",
+                    "branding_suffix": "tavg-h2m-hxy-u",
+                    "mip": "atmos",
+                },
+                {
+                    "short_name": "tas",
+                    "branding_suffix": "tavg-h2m-hxy-u",
+                    "mip": "atmos",
+                },
+            ],
+        ),
+    ],
+)
+def test_required(project: str, out: list[Facets]) -> None:
+    """Test function ``required``."""
+    derived_var = hurs.DerivedVariable()
+    output = derived_var.required({"project": project})
+    assert output == out
 
 
 @pytest.fixture

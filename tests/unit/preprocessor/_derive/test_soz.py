@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive import soz
+from esmvalcore.typing import Facets
 
 from .test_toz import get_masked_o3_cube, get_masked_o3_hybrid_plevs_cube
 
@@ -113,16 +114,46 @@ def test_soz_calculate_hybrid_plevs(cubes_hybrid_plevs):
     np.testing.assert_allclose(out_cube.data.mask, expected_mask)
 
 
+P19_REQUIRED_VARS = [
+    {
+        "short_name": "o3",
+        "branding_suffix": "tavg-p19-hxy-air",
+        "mip": "atmosChem",
+    },
+]
+
+
 @pytest.mark.parametrize(
-    ("project", "out"),
+    ("facets", "required_vars"),
     [
-        ("CMIP5", [{"short_name": "tro3"}]),
-        ("TEST", [{"short_name": "tro3"}]),
-        ("CMIP6", [{"short_name": "o3"}]),
+        ({"project": "OBS"}, [{"short_name": "tro3"}]),
+        ({"project": "CMIP5"}, [{"short_name": "tro3"}]),
+        (
+            {"project": "CMIP6"},
+            [{"short_name": "o3"}],
+        ),
+        ({"project": "CMIP7"}, P19_REQUIRED_VARS),
+        (
+            {"project": "CMIP7", "branding_suffix": "invalid"},
+            P19_REQUIRED_VARS,
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-p19-hxy-air"},
+            P19_REQUIRED_VARS,
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-p39-hy-u"},
+            [
+                {
+                    "short_name": "o3",
+                    "branding_suffix": "tavg-p39-hy-u",
+                    "mip": "atmosChem",
+                },
+            ],
+        ),
     ],
 )
-def test_soz_required(project, out):
+def test_required(facets: Facets, required_vars: list[Facets]) -> None:
     """Test function ``required``."""
-    derived_var = soz.DerivedVariable()
-    output = derived_var.required({"project": project})
-    assert output == out
+    output = soz.DerivedVariable().required(facets)
+    assert output == required_vars
