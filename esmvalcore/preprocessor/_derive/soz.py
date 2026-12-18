@@ -45,10 +45,14 @@ class DerivedVariable(DerivedVariableBase):
 
             # make sure branding_suffix is one of the valid options
             if o3suffix not in valid_options:
-               o3suffix = valid_options[0]
+                o3suffix = valid_options[0]
 
             required = [
-                {"short_name": "o3", "branding_suffix": o3suffix, "mip": "atmosChem"},
+                {
+                    "short_name": "o3",
+                    "branding_suffix": o3suffix,
+                    "mip": "atmosChem",
+                },
             ]
         else:
             required = [{"short_name": "tro3"}]

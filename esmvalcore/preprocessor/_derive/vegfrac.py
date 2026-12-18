@@ -33,13 +33,13 @@ class DerivedVariable(DerivedVariableBase):
                 {"short_name": "residualFrac"},
                 sftlf,
             ]
-        elif project == "CMIP6":
+        if project == "CMIP6":
             return [
                 {"short_name": "baresoilFrac"},
                 {"short_name": "residualFrac"},
                 sftlf,
             ]
-        elif project == "CMIP7":
+        if project == "CMIP7":
             return [
                 {
                     "short_name": "baresoilFrac",
@@ -58,12 +58,8 @@ class DerivedVariable(DerivedVariableBase):
                     "mip": "atmos",
                 },
             ]
-        else:
-            msg = (
-                f"Project {project} cannot be used for derivation of 'vegfrac'"
-            )
-            raise ValueError(msg)
-        
+        msg = f"Project {project} cannot be used for derivation of 'vegfrac'"
+        raise ValueError(msg)
 
     @staticmethod
     def calculate(cubes: CubeList) -> Cube:

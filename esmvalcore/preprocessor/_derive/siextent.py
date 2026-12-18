@@ -25,8 +25,7 @@ class DerivedVariable(DerivedVariableBase):
         # when requesing missing data from ESGF
         if project == "CMIP6" or project == "CMIP7":
             return [{"short_name": "siconc"}]
-        else:
-            return [{"short_name": "sic"}]
+        return [{"short_name": "sic"}]
 
     @staticmethod
     def calculate(cubes):

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import iris
 from iris import Constraint
 
 from ._baseclass import DerivedVariableBase
@@ -56,8 +55,8 @@ class DerivedVariable(DerivedVariableBase):
     def calculate(cubes):
         """Compute total ecosystem carbon storage."""
         c_soil_cube = cubes.extract_cube(
-                Constraint(varname="cSoil"),
-            )
+            Constraint(varname="cSoil"),
+        )
         c_veg_cube = cubes.extract_cube(
             Constraint(varname="cVeg"),
         )

@@ -29,10 +29,10 @@ class DerivedVariable(DerivedVariableBase):
         if project == "CMIP5":
             volcello["ensemble"] = "r0i0p0"
             return [{"short_name": "thetao"}, volcello]
-        elif project == "CMIP6":
+        if project == "CMIP6":
             volcello["mip"] = "Ofx"
             return [{"short_name": "thetao"}, volcello]
-        elif project == "CMIP7":
+        if project == "CMIP7":
             return [
                 {
                     "short_name": "thetao",

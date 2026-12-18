@@ -20,7 +20,7 @@ class DerivedVariable(DerivedVariableBase):
     """Derivation of variable `et`."""
 
     @staticmethod
-    def required(facets: Facets) -> list[Facets]:  # noqa: ARG004
+    def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
         project = facets["project"]
         if project == "CMIP7":
@@ -33,8 +33,7 @@ class DerivedVariable(DerivedVariableBase):
                 },
             ]
 
-        else:
-            return [{"short_name": "hfls", "mip": "Amon"}]
+        return [{"short_name": "hfls", "mip": "Amon"}]
 
     @staticmethod
     def calculate(cubes):

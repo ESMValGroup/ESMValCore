@@ -32,16 +32,19 @@ class DerivedVariable(DerivedVariableBase):
     """
 
     @staticmethod
-    def required(facets: Facets) -> list[Facets]:  # noqa: ARG004
+    def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
         project = facets["project"]
         if project == "CMIP7":
             # For CMIP7, surface CO2 (height=2m) is readily available
             return [
-                {"short_name": "co2", "branding_suffix": "tavg-h2m-hxy-u", "mip": "atmos"},
+                {
+                    "short_name": "co2",
+                    "branding_suffix": "tavg-h2m-hxy-u",
+                    "mip": "atmos",
+                },
             ]
-        else:
-            return [{"short_name": "co2"}, {"short_name": "ps"}]
+        return [{"short_name": "co2"}, {"short_name": "ps"}]
 
     @staticmethod
     def calculate(cubes):
@@ -66,7 +69,9 @@ class DerivedVariable(DerivedVariableBase):
                 # near-surface CO2 is already available, no need for variable derivation
                 # Note: near-surface CO2 from CMIP7 is already in units of 1e-6
                 co2s_cube = cubes.extract_cube(
-                    iris.Constraint(name="mole_fraction_of_carbon_dioxide_in_air"),
+                    iris.Constraint(
+                        name="mole_fraction_of_carbon_dioxide_in_air",
+                    ),
                 )
             except iris.exceptions.ConstraintMismatchError as exc:
                 msg = (
@@ -74,5 +79,5 @@ class DerivedVariable(DerivedVariableBase):
                     "variable CO2 (co2, ps (CMIP5/CMIP6) or co2 (CMIP7))."
                 )
                 raise ValueError(msg) from exc
-        
+
         return co2s_cube
