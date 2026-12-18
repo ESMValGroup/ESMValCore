@@ -18,10 +18,13 @@ class DerivedVariable(DerivedVariableBase):
     """Create mask for derivation of variable `siextent`."""
 
     @staticmethod
-    def required(facets: Facets) -> list[Facets]:  # noqa: ARG004
+    def required(facets: Facets) -> list[Facets]:
         """Declare the variable needed for derivation."""
-        # 'sic' is sufficient as there is already an entry
-        # in the mapping table esmvalcore/cmor/variable_alt_names.yml
+        # Note: CMIP6 is also included, as the mapping table
+        # esmvalcore/cmor/variable_alt_names.yml is not used when requesting
+        # missing data from ESGF
+        if facets["project"] in {"CMIP6", "CMIP7"}:
+            return [{"short_name": "siconc"}]
         return [{"short_name": "sic"}]
 
     @staticmethod
@@ -50,8 +53,8 @@ class DerivedVariable(DerivedVariableBase):
                 sic = cubes.extract_cube(Constraint(name="siconc"))
             except iris.exceptions.ConstraintMismatchError as exc:
                 msg = (
-                    "Derivation of siextent failed due to missing variables "
-                    "sic and siconc."
+                    "Derivation of variable 'siextent' failed due to missing "
+                    "required variables (sic and siconc)."
                 )
                 raise ValueError(msg) from exc
 

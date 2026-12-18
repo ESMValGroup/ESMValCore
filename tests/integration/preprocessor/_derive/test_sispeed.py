@@ -1,6 +1,9 @@
 """Test derivation of `sispeed`."""
 
+from __future__ import annotations
+
 import math
+from typing import TYPE_CHECKING
 from unittest import mock
 
 import numpy as np
@@ -10,17 +13,34 @@ from iris.cube import Cube, CubeList
 
 from esmvalcore.preprocessor._derive.sispeed import DerivedVariable
 
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
+
 
 @pytest.mark.parametrize(
     ("project", "out"),
     [
         ("CMIP5", [{"short_name": "usi"}, {"short_name": "vsi"}]),
         ("CMIP6", [{"short_name": "siu"}, {"short_name": "siv"}]),
-        ("CMIP7", [{"short_name": "usi"}, {"short_name": "vsi"}]),
+        (
+            "CMIP7",
+            [
+                {
+                    "short_name": "siu",
+                    "branding_suffix": "tavg-u-hxy-si",
+                    "mip": "seaIce",
+                },
+                {
+                    "short_name": "siv",
+                    "branding_suffix": "tavg-u-hxy-si",
+                    "mip": "seaIce",
+                },
+            ],
+        ),
         ("OBS", [{"short_name": "usi"}, {"short_name": "vsi"}]),
     ],
 )
-def test_required(project, out):
+def test_required(project: str, out: list[Facets]) -> None:
     """Test function ``required``."""
     derived_var = DerivedVariable()
     output = derived_var.required({"project": project})

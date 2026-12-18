@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING
 import dask.array as da
 import iris
 
+from esmvalcore.preprocessor._derive._shared import (
+    _get_suitable_branding_suffix,
+)
+
 from ._baseclass import DerivedVariableBase
 from .toz import DerivedVariable as Toz
 from .toz import add_longitude_coord, interpolate_hybrid_plevs
@@ -30,6 +34,26 @@ class DerivedVariable(DerivedVariableBase):
         required: list[Facets]
         if project == "CMIP6":
             required = [{"short_name": "o3"}]
+        elif project == "CMIP7":
+            # For CMIP7, there are three options for the branding_suffix of the
+            # 3-dim variable o3: tavg-p19-hxy-air, tavg-p39-hy-air and tavg-al-hxy-u.
+            # Here, we need o3 on pressure levels.
+            # If branding_suffix was set in recipe and is one of the valid
+            # options, use that. If not, use "tavg-p19-hxy-air".
+            default_branding_suffix = "tavg-p19-hxy-air"
+            valid_branding_suffixes = ("tavg-p19-hxy-air", "tavg-p39-hy-u")
+            branding_suffix = _get_suitable_branding_suffix(
+                facets,
+                default_branding_suffix,
+                valid_branding_suffixes,
+            )
+            required = [
+                {
+                    "short_name": "o3",
+                    "branding_suffix": branding_suffix,
+                    "mip": "atmosChem",
+                },
+            ]
         else:
             required = [{"short_name": "tro3"}]
         return required

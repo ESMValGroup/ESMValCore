@@ -17,8 +17,17 @@ class DerivedVariable(DerivedVariableBase):
     """Derivation of variable `clmtkisccp`."""
 
     @staticmethod
-    def required(facets: Facets) -> list[Facets]:  # noqa: ARG004
+    def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
+        project = facets["project"]
+        if project == "CMIP7":
+            return [
+                {
+                    "short_name": "clisccp",
+                    "branding_suffix": "tavg-p7c-hxy-air",
+                    "mip": "atmos",
+                },
+            ]
         return [{"short_name": "clisccp"}]
 
     @staticmethod

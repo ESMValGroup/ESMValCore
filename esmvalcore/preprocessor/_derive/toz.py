@@ -13,7 +13,7 @@ from esmvalcore.iris_helpers import ignore_iris_vague_metadata_warnings
 from esmvalcore.preprocessor._regrid import extract_levels, regrid
 
 from ._baseclass import DerivedVariableBase
-from ._shared import pressure_level_widths
+from ._shared import _get_suitable_branding_suffix, pressure_level_widths
 
 if TYPE_CHECKING:
     from esmvalcore.typing import Facets
@@ -81,11 +81,38 @@ class DerivedVariable(DerivedVariableBase):
                 {"short_name": "o3"},
                 {"short_name": "ps", "mip": "Amon"},
             ]
-        else:
+        elif project == "CMIP7":
+            # For CMIP7, there are only three valid options for the
+            # branding_suffix of the 3-dim variable o3: tavg-p19-hxy-air,
+            # tavg-p39-hy-air and tavg-al-hxy-u.
+            # If branding_suffix was set in recipe and is one of the valid
+            # options, use that. If not, use "tavg-p19-hxy-air".
+            default_branding_suffix = "tavg-p19-hxy-air"
+            valid_branding_suffixes = (
+                "tavg-p19-hxy-air",
+                "tavg-p39-hy-u",
+                "tavg-al-hxy-u",
+            )
+            branding_suffix = _get_suitable_branding_suffix(
+                facets,
+                default_branding_suffix,
+                valid_branding_suffixes,
+            )
+
             required = [
-                {"short_name": "tro3"},
-                {"short_name": "ps"},
+                {
+                    "short_name": "o3",
+                    "branding_suffix": branding_suffix,
+                    "mip": "atmosChem",
+                },
+                {
+                    "short_name": "ps",
+                    "branding_suffix": "tavg-u-hxy-u",
+                    "mip": "atmos",
+                },
             ]
+        else:
+            required = [{"short_name": "tro3"}, {"short_name": "ps"}]
         return required
 
     @staticmethod

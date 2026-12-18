@@ -1,5 +1,9 @@
 """Test derivation of ``xch4``."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import iris
 import numpy as np
 import pytest
@@ -7,6 +11,9 @@ import pytest
 from esmvalcore.preprocessor._derive import xch4
 
 from .test_shared import get_cube
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 @pytest.fixture
@@ -64,13 +71,83 @@ def test_xch4_calculate(cubes):
     np.testing.assert_allclose(out_cube.coord("longitude").points, [10.0])
 
 
-def test_xch4_required():
+SIMPLE_REQUIRED_VARS = [
+    {"short_name": "ch4"},
+    {"short_name": "hus"},
+    {"short_name": "zg"},
+    {"short_name": "ps"},
+]
+P19_REQUIRED_VARS = [
+    {
+        "short_name": "ch4",
+        "branding_suffix": "tavg-p19-hxy-air",
+        "mip": "atmosChem",
+    },
+    {
+        "short_name": "hus",
+        "branding_suffix": "tavg-p19-hxy-u",
+        "mip": "atmos",
+    },
+    {
+        "short_name": "zg",
+        "branding_suffix": "tavg-p19-hxy-air",
+        "mip": "atmos",
+    },
+    {
+        "short_name": "ps",
+        "branding_suffix": "tavg-u-hxy-u",
+        "mip": "atmos",
+    },
+]
+AL_REQUIRED_VARS = [
+    {
+        "short_name": "ch4",
+        "branding_suffix": "tavg-al-hxy-u",
+        "mip": "atmosChem",
+    },
+    {
+        "short_name": "hus",
+        "branding_suffix": "tavg-al-hxy-u",
+        "mip": "atmos",
+    },
+    {
+        "short_name": "zg",
+        "branding_suffix": "tavg-al-hxy-u",
+        "mip": "atmos",
+    },
+    {
+        "short_name": "ps",
+        "branding_suffix": "tavg-u-hxy-u",
+        "mip": "atmos",
+    },
+]
+
+
+@pytest.mark.parametrize(
+    ("facets", "required_vars"),
+    [
+        ({"project": "CMIP5"}, SIMPLE_REQUIRED_VARS),
+        ({"project": "CMIP6"}, SIMPLE_REQUIRED_VARS),
+        ({"project": "CMIP7"}, P19_REQUIRED_VARS),
+        (
+            {"project": "CMIP7", "branding_suffix": "invalid"},
+            P19_REQUIRED_VARS,
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-p19-hxy-air"},
+            P19_REQUIRED_VARS,
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-p19-hxy-u"},
+            P19_REQUIRED_VARS,
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-al-hxy-u"},
+            AL_REQUIRED_VARS,
+        ),
+    ],
+)
+def test_required(facets: Facets, required_vars: list[Facets]) -> None:
     """Test function ``required``."""
-    derived_var = xch4.DerivedVariable()
-    output = derived_var.required({})
-    assert output == [
-        {"short_name": "ch4"},
-        {"short_name": "hus"},
-        {"short_name": "zg"},
-        {"short_name": "ps"},
-    ]
+    output = xch4.DerivedVariable().required(facets)
+    assert output == required_vars

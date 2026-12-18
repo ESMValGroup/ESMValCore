@@ -1,11 +1,66 @@
 """Test derivation of `ohc`."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import cf_units
 import iris
 import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive import ohc
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
+
+
+@pytest.mark.parametrize(
+    ("project", "out"),
+    [
+        (
+            "OBS",
+            [
+                {"short_name": "thetao"},
+                {"short_name": "volcello", "mip": "fx"},
+            ],
+        ),
+        (
+            "CMIP5",
+            [
+                {"short_name": "thetao"},
+                {"short_name": "volcello", "mip": "fx", "ensemble": "r0i0p0"},
+            ],
+        ),
+        (
+            "CMIP6",
+            [
+                {"short_name": "thetao"},
+                {"short_name": "volcello", "mip": "Ofx"},
+            ],
+        ),
+        (
+            "CMIP7",
+            [
+                {
+                    "short_name": "thetao",
+                    "branding_suffix": "tavg-ol-hxy-sea",
+                    "mip": "ocean",
+                },
+                {
+                    "short_name": "volcello",
+                    "branding_suffix": "tavg-ol-hxy-sea",
+                    "mip": "fx",
+                },
+            ],
+        ),
+    ],
+)
+def test_required(project: str, out: list[Facets]) -> None:
+    """Test function ``required``."""
+    derived_var = ohc.DerivedVariable()
+    output = derived_var.required({"project": project})
+    assert output == out
 
 
 @pytest.fixture
