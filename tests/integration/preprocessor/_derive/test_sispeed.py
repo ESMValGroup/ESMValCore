@@ -16,7 +16,21 @@ from esmvalcore.preprocessor._derive.sispeed import DerivedVariable
     [
         ("CMIP5", [{"short_name": "usi"}, {"short_name": "vsi"}]),
         ("CMIP6", [{"short_name": "siu"}, {"short_name": "siv"}]),
-        ("CMIP7", [{"short_name": "usi"}, {"short_name": "vsi"}]),
+        (
+            "CMIP7",
+            [
+                {
+                    "short_name": "siu",
+                    "branding_suffix": "tavg-u-hxy-si",
+                    "mip": "seaIce",
+                },
+                {
+                    "short_name": "siv",
+                    "branding_suffix": "tavg-u-hxy-si",
+                    "mip": "seaIce",
+                },
+            ],
+        ),
         ("OBS", [{"short_name": "usi"}, {"short_name": "vsi"}]),
     ],
 )
