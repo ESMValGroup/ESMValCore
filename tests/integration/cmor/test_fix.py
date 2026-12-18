@@ -447,7 +447,7 @@ class TestGenericFix:
 
         hybrid_coord = fixed_cube.coord("atmosphere_hybrid_height_coordinate")
         assert hybrid_coord.var_name == "lev"
-        assert hybrid_coord.long_name is None
+        assert hybrid_coord.long_name == "hybrid height coordinate"
         assert hybrid_coord.units == "m"
         np.testing.assert_allclose(hybrid_coord.points, [0.0, 0.5, 1.0])
         assert fixed_cube.coords("altitude")
@@ -485,7 +485,7 @@ class TestGenericFix:
             "atmosphere_hybrid_sigma_pressure_coordinate",
         )
         assert hybrid_coord.var_name == "lev"
-        assert hybrid_coord.long_name is None
+        assert hybrid_coord.long_name == "hybrid sigma pressure coordinate"
         assert hybrid_coord.units == "1"
         np.testing.assert_allclose(hybrid_coord.points, [1.0, 0.5, 0.0])
         assert fixed_cube.coords("air_pressure")

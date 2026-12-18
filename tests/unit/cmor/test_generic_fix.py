@@ -1,13 +1,20 @@
 """Unit tests for generic fixes."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from unittest.mock import sentinel
 
+import numpy as np
 import pytest
-from iris.coords import AuxCoord
+from iris.coords import AuxCoord, DimCoord
 from iris.cube import Cube, CubeList
 
 from esmvalcore.cmor._fixes.fix import GenericFix
 from esmvalcore.cmor.table import get_var_info
+
+if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
 
 
 @pytest.fixture
@@ -225,3 +232,78 @@ def test_fix_data_no_extra_facets():
 
     assert isinstance(fixed_cube, Cube)
     assert fixed_cube == Cube(0)
+
+
+def test_fix_metadata_coord_long_names() -> None:
+    """Test that coordinate long names are fixed."""
+    vardef = get_var_info("CMIP6", "Amon", "ta")
+    assert vardef is not None
+    fix = GenericFix(vardef)
+    coord_specs = [
+        ("time", "time", "days since 2000-01-01"),
+        ("air_pressure", "plev", "Pa"),
+        ("latitude", "lat", "degrees_north"),
+        ("longitude", "lon", "degrees_east"),
+    ]
+    coords = [
+        (
+            DimCoord(
+                [1.0],
+                standard_name=standard_name,
+                long_name="wrong",
+                var_name=var_name,
+                units=units,
+            ),
+            i,
+        )
+        for i, (standard_name, var_name, units) in enumerate(coord_specs)
+    ]
+    cube = Cube(
+        np.zeros((1, 1, 1, 1)),
+        var_name="ta",
+        units="K",
+        dim_coords_and_dims=coords,
+    )
+
+    fixed_cube = fix.fix_metadata([cube])[0]
+
+    assert fixed_cube.coord("time").long_name == "time"
+    assert fixed_cube.coord("air_pressure").long_name == "Pressure"
+    assert fixed_cube.coord("latitude").long_name == "Latitude"
+    assert fixed_cube.coord("longitude").long_name == "Longitude"
+
+
+@pytest.mark.parametrize("original", ["original", None])
+@pytest.mark.parametrize(
+    ("standard_name", "table_long_name", "expected"),
+    [
+        ("air_pressure", "pressure", "Pressure"),
+        ("altitude", "altitude", "Altitude"),
+        ("latitude", "latitude", "Latitude"),
+        ("longitude", "longitude", "Longitude"),
+        ("height", "height", "height"),
+        ("height", "", None),
+    ],
+)
+def test_fix_coord_long_name(
+    generic_fix: GenericFix,
+    mocker: MockerFixture,
+    original: str | None,
+    standard_name: str,
+    table_long_name: str,
+    expected: str | None,
+) -> None:
+    """Test ``GenericFix._fix_coord_long_name``."""
+    cmor_coord = mocker.Mock(
+        standard_name=standard_name,
+        long_name=table_long_name,
+    )
+    cube_coord = AuxCoord([0.0], long_name=original)
+
+    generic_fix._fix_coord_long_name(cmor_coord, cube_coord)
+
+    if expected is None:
+        # Empty long names in the CMOR table do not change the coordinate
+        assert cube_coord.long_name == original
+    else:
+        assert cube_coord.long_name == expected
