@@ -54,11 +54,13 @@ def load_esgf_pyclient_config():
                 # based indices below are no longer available.
                 # See https://github.com/ESMValGroup/ESMValCore/issues/2757 and
                 # linked issues and pull requests for additional information.
+                "https://esgf-node.ornl.gov/esgf-1-5-bridge",
+                "https://esg-dn1.nsc.liu.se/esg-search",
+                "https://esgf.nci.org.au/esg-search",
+                # The following ESGF nodes have potentially been retired.
                 "https://esgf.ceda.ac.uk/esg-search",
                 "https://esgf-data.dkrz.de/esg-search",
                 "https://esgf-node.ipsl.upmc.fr/esg-search",
-                "https://esg-dn1.nsc.liu.se/esg-search",
-                "https://esgf.nci.org.au/esg-search",
                 "https://esgf.nccs.nasa.gov/esg-search",
                 "https://esgdata.gfdl.noaa.gov/esg-search",
             ],
