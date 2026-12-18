@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from iris import Constraint
 
 from ._baseclass import DerivedVariableBase
-from ._shared import column_average
+from ._shared import _get_suitable_branding_suffix, column_average
 
 if TYPE_CHECKING:
     from esmvalcore.typing import Facets
@@ -19,70 +19,61 @@ class DerivedVariable(DerivedVariableBase):
     @staticmethod
     def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
-        return [
-            {"short_name": "ch4"},
-            {"short_name": "hus"},
-            {"short_name": "zg"},
-            {"short_name": "ps"},
-        ]
-        project = facets["project"]
-        if project == "CMIP7":
-            # For CMIP7, there are only three valid options for the branding_suffix of the
-            # 3-dim variables: tavg-p19-hxy-air, tavg-p19-hxy-u and tavg-al-hxy-u.
-            # These might differ among the three required 3-dim variables :(
-            valid_options = [
-                "tavg-p19-hxy-air",
-                "tavg-p19-hxy-u",
-                "tavg-al-hxy-u",
-            ]
-
-            # check if branding_suffix was set in recipe
-            # if not, we use the 19-level suffix ("p19")
-            if "branding_suffix" in facets:
-                suffix = facets["branding_suffix"]
-            else:
-                suffix = valid_options[0]
-
-            # make sure branding_suffix is one of the valid options
-            if suffix not in valid_options:
-                suffix = valid_options[0]
-
-            # last element of 19-level suffix "tavg-p19-hxy-xxx" differs for hus and ch4 / zg
-            if suffix.split("-")[1] == "p19":
-                # split suffix into elements (delimiter "-"), then make sure last element is "u" or "air"
-                u_suffix = "-".join([*suffix.split("-")[:-1], "u"])
-                air_suffix = "-".join([*suffix.split("-")[:-1], "air"])
-            else:
-                u_suffix = suffix
-                air_suffix = suffix
-
+        if facets["project"] != "CMIP7":
             return [
-                {
-                    "short_name": "ch4",
-                    "branding_suffix": air_suffix,
-                    "mip": "atmosChem",
-                },
-                {
-                    "short_name": "hus",
-                    "branding_suffix": u_suffix,
-                    "mip": "atmos",
-                },
-                {
-                    "short_name": "zg",
-                    "branding_suffix": air_suffix,
-                    "mip": "atmos",
-                },
-                {
-                    "short_name": "ps",
-                    "branding_suffix": "tavg-u-hxy-u",
-                    "mip": "atmos",
-                },
+                {"short_name": "ch4"},
+                {"short_name": "hus"},
+                {"short_name": "zg"},
+                {"short_name": "ps"},
             ]
+
+        # For CMIP7, there are only three valid options for the branding_suffix
+        # of the 3-dim variables: tavg-p19-hxy-air, tavg-p19-hxy-u and
+        # tavg-al-hxy-u. These might differ among the required 3-dim variables
+        # :(
+        # If branding_suffix was set in recipe and is one of the valid options,
+        # use that. If not, use "tavg-p19-hxy-air".
+        default_branding_suffix = "tavg-p19-hxy-air"
+        valid_branding_suffixes = (
+            "tavg-p19-hxy-air",
+            "tavg-p19-hxy-u",
+            "tavg-al-hxy-u",
+        )
+        branding_suffix = _get_suitable_branding_suffix(
+            facets,
+            default_branding_suffix,
+            valid_branding_suffixes,
+        )
+
+        # Last element of 19-level suffix "tavg-p19-hxy-xxx" differs for hus
+        # and ch4/zg
+        air_suffix = branding_suffix
+        u_suffix = branding_suffix
+        if "p19" in branding_suffix:
+            air_suffix = "tavg-p19-hxy-air"
+            u_suffix = "tavg-p19-hxy-u"
+
         return [
-            {"short_name": "ch4"},
-            {"short_name": "hus"},
-            {"short_name": "zg"},
-            {"short_name": "ps"},
+            {
+                "short_name": "ch4",
+                "branding_suffix": air_suffix,
+                "mip": "atmosChem",
+            },
+            {
+                "short_name": "hus",
+                "branding_suffix": u_suffix,
+                "mip": "atmos",
+            },
+            {
+                "short_name": "zg",
+                "branding_suffix": air_suffix,
+                "mip": "atmos",
+            },
+            {
+                "short_name": "ps",
+                "branding_suffix": "tavg-u-hxy-u",
+                "mip": "atmos",
+            },
         ]
 
     @staticmethod
