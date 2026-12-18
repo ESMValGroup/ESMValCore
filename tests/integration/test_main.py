@@ -20,11 +20,13 @@ from fire.core import FireExit
 
 import esmvalcore._main
 import esmvalcore.config
-from esmvalcore._main import Config, ESMValTool, Recipes, run
+from esmvalcore._main import ESMValTool, Recipes, run
 from esmvalcore.exceptions import RecipeError
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from esmvalcore._main import Config
 
 
 def wrapper(f):

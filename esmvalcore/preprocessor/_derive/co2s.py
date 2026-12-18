@@ -50,9 +50,6 @@ class DerivedVariable(DerivedVariableBase):
     def calculate(cubes):
         """Compute mole fraction of CO2 at surface."""
         try:  # CMIP5, CMIP6
-            mrsos = cubes.extract_cube(
-                NameConstraint(var_name="mrsos"),
-            )
             co2_cube = cubes.extract_cube(
                 iris.Constraint(name="mole_fraction_of_carbon_dioxide_in_air"),
             )

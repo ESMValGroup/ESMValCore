@@ -18,12 +18,12 @@ class DerivedVariable(DerivedVariableBase):
     """Create mask for derivation of variable `siextent`."""
 
     @staticmethod
-    def required(facets: Facets) -> list[Facets]:  # noqa: ARG004
+    def required(facets: Facets) -> list[Facets]:
         """Declare the variable needed for derivation."""
         # Note: CMIP6 is also included, as the mapping table
         # esmvalcore/cmor/variable_alt_names.yml is not used
         # when requesing missing data from ESGF
-        if project == "CMIP6" or project == "CMIP7":
+        if facets["project"] in {"CMIP6", "CMIP7"}:
             return [{"short_name": "siconc"}]
         return [{"short_name": "sic"}]
 

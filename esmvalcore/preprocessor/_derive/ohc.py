@@ -24,27 +24,20 @@ class DerivedVariable(DerivedVariableBase):
     @staticmethod
     def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
+        thetao: Facets = {"short_name": "thetao"}
         volcello: Facets = {"short_name": "volcello", "mip": "fx"}
         project = facets["project"]
+
         if project == "CMIP5":
             volcello["ensemble"] = "r0i0p0"
-            return [{"short_name": "thetao"}, volcello]
-        if project == "CMIP6":
+        elif project == "CMIP6":
             volcello["mip"] = "Ofx"
-            return [{"short_name": "thetao"}, volcello]
-        if project == "CMIP7":
-            return [
-                {
-                    "short_name": "thetao",
-                    "branding_suffix": "tavg-ol-hxy-sea",
-                    "mip": "ocean",
-                },
-                {
-                    "short_name": "volcello",
-                    "branding_suffix": "tavg-ol-hxy-sea",
-                    "mip": "ocean",
-                },
-            ]
+        elif project == "CMIP7":
+            thetao["branding_suffix"] = "tavg-ol-hxy-sea"
+            thetao["mip"] = "ocean"
+            volcello["branding_suffix"] = "tavg-ol-hxy-sea"
+
+        return [thetao, volcello]
 
     @staticmethod
     def calculate(cubes: CubeList) -> Cube:

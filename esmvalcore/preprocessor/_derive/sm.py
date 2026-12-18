@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import cf_units
 import numpy as np
 from iris import NameConstraint
+from iris.exceptions import ConstraintMismatchError
 
 from ._baseclass import DerivedVariableBase
 
@@ -20,8 +21,7 @@ class DerivedVariable(DerivedVariableBase):
     @staticmethod
     def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
-        project = facets["project"]
-        if project == "CMIP7":
+        if facets["project"] == "CMIP7":
             return [
                 {
                     "short_name": "mrsol",
@@ -43,15 +43,15 @@ class DerivedVariable(DerivedVariableBase):
 
         """
         try:  # CMIP5, CMIP6
-            mrsos = cubes.extract_cube(
+            mrsos_cube = cubes.extract_cube(
                 NameConstraint(var_name="mrsos"),
             )
-        except iris.exceptions.ConstraintMismatchError:
+        except ConstraintMismatchError:
             try:  # CMIP7
-                mrsos = cubes.extract_cube(
+                mrsos_cube = cubes.extract_cube(
                     NameConstraint(var_name="mrsol"),
                 )
-            except iris.exceptions.ConstraintMismatchError as exc:
+            except ConstraintMismatchError as exc:
                 msg = (
                     "Derivation of variable sm failed due to missing "
                     "soil moisture (mrsos (CMIP5/CMIP6) or mrsol (CMIP7))."
