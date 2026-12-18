@@ -21,8 +21,8 @@ class DerivedVariable(DerivedVariableBase):
     def required(facets: Facets) -> list[Facets]:
         """Declare the variable needed for derivation."""
         # Note: CMIP6 is also included, as the mapping table
-        # esmvalcore/cmor/variable_alt_names.yml is not used
-        # when requesing missing data from ESGF
+        # esmvalcore/cmor/variable_alt_names.yml is not used when requesting
+        # missing data from ESGF
         if facets["project"] in {"CMIP6", "CMIP7"}:
             return [{"short_name": "siconc"}]
         return [{"short_name": "sic"}]
