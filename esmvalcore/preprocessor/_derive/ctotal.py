@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from iris import Constraint
+from iris import NameConstraint
 
 from ._baseclass import DerivedVariableBase
 
@@ -54,12 +54,8 @@ class DerivedVariable(DerivedVariableBase):
     @staticmethod
     def calculate(cubes):
         """Compute total ecosystem carbon storage."""
-        c_soil_cube = cubes.extract_cube(
-            Constraint(varname="cSoil"),
-        )
-        c_veg_cube = cubes.extract_cube(
-            Constraint(varname="cVeg"),
-        )
+        c_soil_cube = cubes.extract_cube(NameConstraint(var_name="cSoil"))
+        c_veg_cube = cubes.extract_cube(NameConstraint(var_name="cVeg"))
         c_total_cube = c_soil_cube + c_veg_cube
         c_total_cube.standard_name = None
         c_total_cube.long_name = "Total Carbon Stock"

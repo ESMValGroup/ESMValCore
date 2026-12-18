@@ -73,12 +73,17 @@ def test_siextent_no_data(cubes_sic):
         derived_var.calculate(cubes_sic)
 
 
-def test_siextent_required():
+@pytest.mark.parametrize(
+    ("project", "short_name"),
+    [
+        ("CMIP5", "sic"),
+        ("OBS", "sic"),
+        ("CMIP6", "siconc"),
+        ("CMIP7", "siconc"),
+    ],
+)
+def test_siextent_required(project: str, short_name: str) -> None:
     """Test function ``required``."""
     derived_var = siextent.DerivedVariable()
-    output = derived_var.required({})
-    assert output == [
-        {
-            "short_name": "sic",
-        },
-    ]
+    output = derived_var.required({"project": project})
+    assert output == [{"short_name": short_name}]
