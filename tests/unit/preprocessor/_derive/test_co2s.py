@@ -1,5 +1,9 @@
 """Test derivation of ``co2s``."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import dask.array as da
 import iris
 import iris.cube
@@ -7,7 +11,9 @@ import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive import co2s
-from esmvalcore.typing import Facets
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(

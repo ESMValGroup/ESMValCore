@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import dask.array as da
 import iris.coords
 import iris.cube
@@ -5,8 +9,10 @@ import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive.sm import DerivedVariable
-from esmvalcore.typing import Facets
 from tests import assert_array_equal
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(

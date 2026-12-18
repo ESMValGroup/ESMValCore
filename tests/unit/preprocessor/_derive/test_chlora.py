@@ -1,9 +1,15 @@
 """Test derivation of `chlora`."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 
 from esmvalcore.preprocessor._derive import chlora
-from esmvalcore.typing import Facets
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(

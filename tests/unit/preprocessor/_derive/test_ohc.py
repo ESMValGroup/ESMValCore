@@ -1,12 +1,18 @@
 """Test derivation of `ohc`."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import cf_units
 import iris
 import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive import ohc
-from esmvalcore.typing import Facets
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(

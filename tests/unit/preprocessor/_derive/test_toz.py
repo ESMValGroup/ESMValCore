@@ -1,14 +1,20 @@
 """Test derivation of ``toz``."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import dask.array as da
 import iris
 import numpy as np
 import pytest
 
 from esmvalcore.preprocessor._derive import toz
-from esmvalcore.typing import Facets
 
 from .test_co2s import get_coord_spec, get_ps_cube
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 def get_masked_o3_cube():

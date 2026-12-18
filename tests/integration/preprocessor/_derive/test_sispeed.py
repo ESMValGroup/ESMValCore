@@ -1,6 +1,9 @@
 """Test derivation of `sispeed`."""
 
+from __future__ import annotations
+
 import math
+from typing import TYPE_CHECKING
 from unittest import mock
 
 import numpy as np
@@ -9,7 +12,9 @@ from iris.coords import AuxCoord
 from iris.cube import Cube, CubeList
 
 from esmvalcore.preprocessor._derive.sispeed import DerivedVariable
-from esmvalcore.typing import Facets
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(

@@ -1,7 +1,9 @@
 """Auxiliary derivation functions used for multiple variables."""
 
-from collections.abc import Iterable
+from __future__ import annotations
+
 from copy import deepcopy
+from typing import TYPE_CHECKING
 
 import iris
 import numpy as np
@@ -9,7 +11,11 @@ from iris import NameConstraint
 from scipy import constants
 
 from esmvalcore.iris_helpers import ignore_iris_vague_metadata_warnings
-from esmvalcore.typing import Facets
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from esmvalcore.typing import Facets
 
 
 def cloud_area_fraction(cubes, tau_constraint, plev_constraint):

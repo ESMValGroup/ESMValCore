@@ -1,12 +1,18 @@
 """Test derivation of `et`."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import iris
 import numpy as np
 import pytest
 from cf_units import Unit
 
 from esmvalcore.preprocessor._derive import et
-from esmvalcore.typing import Facets
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 @pytest.mark.parametrize(
