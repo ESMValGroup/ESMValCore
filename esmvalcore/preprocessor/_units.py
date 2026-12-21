@@ -5,7 +5,6 @@ Allows for unit conversions.
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING
 
 import dask.array as da
@@ -20,10 +19,8 @@ if TYPE_CHECKING:
     from iris.coords import DimCoord
     from iris.cube import Cube
 
-logger = logging.getLogger(__name__)
 
-
-def convert_units(cube: Cube, units: str | Unit) -> Cube:
+def convert_units(cube: Cube, units: str | float | Unit) -> Cube:
     """Convert the units of a cube to new ones (in-place).
 
     Note

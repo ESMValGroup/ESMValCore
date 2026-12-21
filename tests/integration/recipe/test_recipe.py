@@ -148,8 +148,8 @@ def _get_default_settings_for_chl(save_filename):
 
 @pytest.fixture
 def patched_tas_derivation(monkeypatch):
-    def get_required(short_name, _):
-        if short_name != "tas":
+    def get_required(facets: Facets) -> list[Facets]:
+        if facets["short_name"] != "tas":
             raise AssertionError
         return [
             {"short_name": "pr"},
@@ -1650,10 +1650,20 @@ def test_diagnostic_task_provenance(
         )
 
         # Check that diagnostic script tags have been added
-        for key in ("statistics", "domains", "authors"):
+        for key in ("statistics", "domains"):
             assert product.attributes[key] == tuple(
                 TAGS[key][k] for k in record[key]
             )
+
+        # Check that authors are recorded by tag
+        for tag in record["authors"]:
+            author_record = product.provenance.get_record(f"author:{tag}")
+            assert len(author_record) == 1
+            for key, value in TAGS["authors"][tag].items():
+                assert (
+                    author_record[0].get_attribute(f"attribute:{key}").pop()
+                    == value
+                )
 
         # Check that recipe diagnostic tags have been added
         src = yaml.safe_load(recipe_documentation + content)
@@ -2553,7 +2563,11 @@ def test_wrong_branding_suffix(
                   - {dataset: CanESM2}
             scripts: null
         """)
-    msg = "Variable 'tos' with branding suffix 'wrong' not available in table 'ocean' of project 'CMIP7'"
+    msg = (
+        "Variable 'tos' with branding suffix 'wrong' not available in table "
+        "'ocean' of project 'CMIP7'. Available branding suffixes are: "
+        "tavg-u-hm-sea, tavg-u-hxy-sea, tpt-u-hxy-sea."
+    )
     with pytest.raises(RecipeError) as wrong_proj:
         get_recipe(tmp_path, content, session)
     assert str(wrong_proj.value) == msg
@@ -4110,3 +4124,71 @@ def test_align_metadata_missing_arg(
     msg = "Missing required argument"
     with pytest.raises(ValueError, match=msg):
         get_recipe(tmp_path, content, session)
+
+
+def test_t_test_no_ref(get_recipe, tmp_path, patched_datafinder, session):
+    content = dedent("""
+        preprocessors:
+          test_t_test:
+            t_test:
+
+        diagnostics:
+          diagnostic_name:
+            variables:
+              ta:
+                preprocessor: test_t_test
+                project: CMIP6
+                mip: Amon
+                exp: historical
+                timerange: 20000101/20001231
+                ensemble: r1i1p1f1
+                grid: gn
+                additional_datasets:
+                  - {dataset: CanESM5}
+                  - {dataset: CESM2}
+
+            scripts: null
+        """)
+    msg = (
+        "Expected exactly 1 dataset with 'reference_for_t_test: true' in "
+        "products"
+    )
+    with pytest.raises(RecipeError) as exc:
+        get_recipe(tmp_path, content, session)
+    assert str(exc.value) == INITIALIZATION_ERROR_MSG
+    assert msg in exc.value.failed_tasks[0].message
+    assert "found 0" in exc.value.failed_tasks[0].message
+
+
+def test_t_test_two_refs(get_recipe, tmp_path, patched_datafinder, session):
+    content = dedent("""
+        preprocessors:
+          test_t_test:
+            t_test:
+
+        diagnostics:
+          diagnostic_name:
+            variables:
+              ta:
+                preprocessor: test_t_test
+                project: CMIP6
+                mip: Amon
+                exp: historical
+                timerange: 20000101/20001231
+                ensemble: r1i1p1f1
+                grid: gn
+                additional_datasets:
+                  - {dataset: CanESM5, reference_for_t_test: true}
+                  - {dataset: CESM2, reference_for_t_test: true}
+
+            scripts: null
+        """)
+    msg = (
+        "Expected exactly 1 dataset with 'reference_for_t_test: true' in "
+        "products"
+    )
+    with pytest.raises(RecipeError) as exc:
+        get_recipe(tmp_path, content, session)
+    assert str(exc.value) == INITIALIZATION_ERROR_MSG
+    assert msg in exc.value.failed_tasks[0].message
+    assert "found 2" in exc.value.failed_tasks[0].message

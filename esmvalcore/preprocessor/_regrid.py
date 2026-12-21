@@ -5,7 +5,6 @@ from __future__ import annotations
 import functools
 import importlib
 import inspect
-import logging
 import os
 import re
 import ssl
@@ -31,6 +30,7 @@ from iris.analysis import (
 )
 from iris.cube import Cube
 from iris.util import broadcast_to_shape
+from loguru import logger
 
 import esmvalcore.cmor.table
 from esmvalcore.cmor._fixes.shared import (
@@ -39,7 +39,6 @@ from esmvalcore.cmor._fixes.shared import (
 )
 from esmvalcore.iris_helpers import has_irregular_grid, has_unstructured_grid
 from esmvalcore.preprocessor._shared import (
-    _rechunk_aux_factory_dependencies,
     get_array_module,
     get_dims_along_axes,
     preserve_float_dtype,
@@ -63,7 +62,6 @@ if TYPE_CHECKING:
 
     from esmvalcore.dataset import Dataset
 
-logger = logging.getLogger(__name__)
 
 # Regular expression to parse a "MxN" cell-specification.
 _CELL_SPEC = re.compile(
@@ -572,7 +570,7 @@ def extract_location(
         msg = f"Requested location {location} can not be found."
         raise ValueError(msg)
     logger.info(
-        "Extracting data for %s (%s °N, %s °E)",
+        "Extracting data for {} ({} °N, {} °E)",
         geolocation,
         geolocation.latitude,
         geolocation.longitude,
@@ -753,7 +751,7 @@ def _load_scheme(
             raise ValueError(msg)
         loaded_scheme = schemes[scheme]
 
-    logger.debug("Loaded regridding scheme %s", loaded_scheme)
+    logger.debug("Loaded regridding scheme {}", loaded_scheme)
 
     return loaded_scheme
 
@@ -907,12 +905,20 @@ def regrid(
         Alternatively, a dictionary with a regional target grid may
         be specified (see above).
     scheme:
-        The regridding scheme to perform. If the source grid is structured
-        (i.e., rectilinear or curvilinear), can be one of the built-in schemes
-        ``linear``, ``nearest``, ``area_weighted``. If the source grid is
-        unstructured, can be one of the built-in schemes ``linear``,
-        ``nearest``.  Alternatively, a `dict` that specifies generic regridding
-        can be given (see below).
+        The regridding scheme to perform. Can be one of the built-in schemes
+        ``linear``, ``nearest``, or ``area_weighted`` (described in
+        :ref:`default regridding schemes`), or a :obj:`dict` that specifies a
+        generic regridding scheme (described in
+        :ref:`generic regridding schemes`).
+        When calling this function from Python, the :obj:`dict` takes the same
+        form as in a recipe, for example:
+
+        .. code-block:: python
+
+            scheme = {
+                "reference": "iris.analysis:Linear",
+                "extrapolation_mode": "nanmask",
+            }
     lat_offset:
         Offset the grid centers of the latitude coordinate w.r.t. the pole by
         half a grid step. This argument is ignored if `target_grid` is a cube
@@ -941,44 +947,6 @@ def regrid(
     See Also
     --------
     extract_levels: Perform vertical regridding.
-
-    Notes
-    -----
-    This preprocessor allows for the use of arbitrary :doc:`Iris <iris:index>`
-    regridding schemes, that is anything that can be passed as a scheme to
-    :meth:`iris.cube.Cube.regrid` is possible. This enables the use of further
-    parameters for existing schemes, as well as the use of more advanced
-    schemes for example for unstructured grids.
-    To use this functionality, a dictionary must be passed for the scheme with
-    a mandatory entry of ``reference`` in the form specified for the object
-    reference of the `entry point data model <https://packaging.python.org/en/
-    latest/specifications/entry-points/#data-model>`_,
-    i.e. ``importable.module:object.attr``. This is used as a factory for the
-    scheme. Any further entries in the dictionary are passed as keyword
-    arguments to the factory.
-
-    For example, to use the familiar :class:`iris.analysis.Linear` regridding
-    scheme with a custom extrapolation mode, use
-
-    .. code-block:: yaml
-
-        my_preprocessor:
-          regrid:
-            target: 1x1
-            scheme:
-              reference: iris.analysis:Linear
-              extrapolation_mode: nanmask
-
-    To use the area weighted regridder available in
-    :class:`esmf_regrid.schemes.ESMFAreaWeighted` use
-
-    .. code-block:: yaml
-
-        my_preprocessor:
-          regrid:
-            target: 1x1
-            scheme:
-              reference: esmf_regrid.schemes:ESMFAreaWeighted
     """
     # Remove unwanted coordinates from the source cube.
     cube = cube.copy()
@@ -1379,8 +1347,8 @@ def _preserve_fx_vars(cube: iris.cube.Cube, result: iris.cube.Cube) -> None:
             measure_dims = set(cube.cell_measure_dims(measure))
             if vertical_dim.intersection(measure_dims):
                 logger.warning(
-                    "Discarding use of z-axis dependent cell measure %s "
-                    "in variable %s, as z-axis has been interpolated",
+                    "Discarding use of z-axis dependent cell measure {} "
+                    "in variable {}, as z-axis has been interpolated",
                     measure.var_name,
                     result.var_name,
                 )
@@ -1391,8 +1359,8 @@ def _preserve_fx_vars(cube: iris.cube.Cube, result: iris.cube.Cube) -> None:
             ancillary_dims = set(cube.ancillary_variable_dims(ancillary_var))
             if vertical_dim.intersection(ancillary_dims):
                 logger.warning(
-                    "Discarding use of z-axis dependent ancillary variable %s "
-                    "in variable %s, as z-axis has been interpolated",
+                    "Discarding use of z-axis dependent ancillary variable {} "
+                    "in variable {}, as z-axis has been interpolated",
                     ancillary_var.var_name,
                     result.var_name,
                 )
@@ -1486,10 +1454,10 @@ def extract_levels(
     coordinate:
         The coordinate to interpolate. If specified, pressure levels
         (if present) can be converted to height levels and vice versa using
-        the US standard atmosphere. E.g. 'coordinate = altitude' will convert
-        existing pressure levels (air_pressure) to height levels (altitude);
-        'coordinate = air_pressure' will convert existing height levels
-        (altitude) to pressure levels (air_pressure).
+        the US standard atmosphere. E.g. ``coordinate = "altitude"`` will
+        convert existing pressure levels (air_pressure) to height levels
+        (altitude); ``coordinate = "air_pressure"`` will convert existing
+        height levels (altitude) to pressure levels (air_pressure).
     rtol:
         Relative tolerance for comparing the levels in `cube` to the requested
         levels. If the levels are sufficiently close, the requested levels
@@ -1523,18 +1491,14 @@ def extract_levels(
 
     # Add extra coordinates
     coord_names = [coord.name() for coord in cube.coords()]
-    if coordinate in coord_names:
-        cube = _rechunk_aux_factory_dependencies(cube, coordinate)
-    else:
+    if coordinate not in coord_names:
         # Try to calculate air_pressure from altitude coordinate or
         # vice versa using US standard atmosphere for conversion.
         if coordinate == "air_pressure" and "altitude" in coord_names:
             # Calculate pressure level coordinate from altitude.
-            cube = _rechunk_aux_factory_dependencies(cube, "altitude")
             add_plev_from_altitude(cube)
         if coordinate == "altitude" and "air_pressure" in coord_names:
             # Calculate altitude coordinate from pressure levels.
-            cube = _rechunk_aux_factory_dependencies(cube, "air_pressure")
             add_altitude_from_plev(cube)
 
     src_levels = cube.coord(coordinate)

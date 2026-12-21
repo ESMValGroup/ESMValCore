@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import abc
 import contextlib
+import contextvars
 import datetime as dt
 import importlib
-import logging
 import multiprocessing
 import numbers
 import os
@@ -19,23 +19,25 @@ import time
 from copy import deepcopy
 from pathlib import Path
 from shutil import which
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import dask
 import dask.config
 import psutil
 import yaml
 from distributed import Client
+from loguru import logger
 
 from esmvalcore._citation import _write_citation_files
 from esmvalcore._provenance import TrackedFile, get_task_provenance
+from esmvalcore.config import CFG
 from esmvalcore.config._dask import get_distributed_client
 from esmvalcore.config._diagnostics import DIAGNOSTICS, TAGS
+from esmvalcore.config._logging import _log_task, configure_logging
 
 if TYPE_CHECKING:
     from esmvalcore.config import Session
 
-logger = logging.getLogger(__name__)
 
 DATASET_KEYS = {
     "mip",
@@ -138,7 +140,7 @@ def resource_usage_logger(pid, filename, interval=1, children=True):
                 time.sleep(interval)
                 if halt.is_set():
                     logger.info(
-                        "Maximum memory used (estimate): %.1f GB",
+                        "Maximum memory used (estimate): {:.1f} GB",
                         max_mem,
                     )
                     logger.info(
@@ -147,7 +149,10 @@ def resource_usage_logger(pid, filename, interval=1, children=True):
                     )
                     return
 
-    thread = threading.Thread(target=_log_resource_usage)
+    # Run the thread in a copy of the current context, so its messages show
+    # the name of the task.
+    context = contextvars.copy_context()
+    thread = threading.Thread(target=context.run, args=(_log_resource_usage,))
     thread.start()
     try:
         yield
@@ -189,7 +194,7 @@ def _py2ncl(value, var_name=""):
 
 def write_ncl_settings(settings, filename, mode="wt"):
     """Write a dictionary with generic settings to NCL file."""
-    logger.debug("Writing NCL configuration file %s", filename)
+    logger.debug("Writing NCL configuration file {}", filename)
 
     def _ncl_type(value):
         """Convert some Python types to NCL types."""
@@ -286,20 +291,22 @@ class BaseTask:
                 input_files = []
             for task in self.ancestors:
                 input_files.extend(task.run(session))
-            logger.info(
-                "Starting task %s in process [%s]",
-                self.name,
-                os.getpid(),
-            )
-            start = dt.datetime.now()
-            self.output_files = self._run(input_files, session=session)
-            runtime = dt.datetime.now() - start
-            logger.info(
-                "Successfully completed task %s (priority %s) in %s",
-                self.name,
-                self.priority,
-                runtime,
-            )
+            # Show the task name with the messages logged by this task.
+            with _log_task(self.name):
+                logger.info(
+                    "Starting task {} in process [{}]",
+                    self.name,
+                    os.getpid(),
+                )
+                start = dt.datetime.now()
+                self.output_files = self._run(input_files, session=session)
+                runtime = dt.datetime.now() - start
+                logger.info(
+                    "Successfully completed task {} (priority {}) in {}",
+                    self.name,
+                    self.priority,
+                    runtime,
+                )
 
         return self.output_files
 
@@ -547,12 +554,12 @@ class DiagnosticTask(BaseTask):
             if line.strip() in ignore_warnings:
                 continue
             if "warning:" in line:
-                logger.warning("NCL: %s", line)
+                logger.warning("NCL: {}", line)
                 warned = True
             for error in errors:
                 if error in line:
                     logger.error(msg)
-                    logger.error("NCL: %s", line)
+                    logger.error("NCL: {}", line)
                     try:
                         process.kill()
                     except OSError:  # ignore error if process already exited
@@ -563,21 +570,21 @@ class DiagnosticTask(BaseTask):
 
         if warned:
             logger.warning(
-                "There were warnings during the execution of NCL script %s, "
-                "for details, see the log %s",
+                "There were warnings during the execution of NCL script {}, "
+                "for details, see the log {}",
                 self.script,
                 self.log,
             )
 
     def _start_diagnostic_script(self, cmd, env):
         """Start the diagnostic script."""
-        logger.info("Running command %s", cmd)
-        logger.debug("in environment\n%s", pprint.pformat(env))
+        logger.debug("Running command {}", cmd)
+        logger.debug("in environment\n{}", pprint.pformat(env))
         cwd = self.settings["run_dir"]
-        logger.debug("in current working directory: %s", cwd)
-        logger.info("Writing output to %s", self.output_dir)
-        logger.info("Writing plots to %s", self.settings["plot_dir"])
-        logger.info("Writing log to %s", self.log)
+        logger.debug("in current working directory: {}", cwd)
+        logger.info("Writing output to {}", self.output_dir)
+        logger.info("Writing plots to {}", self.settings["plot_dir"])
+        logger.info("Writing log to {}", self.log)
 
         rerun_msg = f"cd {cwd}; "
         if env:
@@ -587,7 +594,7 @@ class DiagnosticTask(BaseTask):
             rerun_msg += " " + " ".join(cmd[:-1]) + script_args
         else:
             rerun_msg += " " + " ".join(cmd)
-        logger.info("To re-run this diagnostic script, run:\n%s", rerun_msg)
+        logger.info("To re-run this diagnostic script, run:\n{}", rerun_msg)
 
         complete_env = dict(os.environ)
         complete_env.update(env)
@@ -664,7 +671,7 @@ class DiagnosticTask(BaseTask):
                 time.sleep(0.001)
 
         if returncode == 0:
-            logger.debug("Script %s completed successfully", self.script)
+            logger.debug("Script {} completed successfully", self.script)
             self._collect_provenance()
             return [self.output_dir]
 
@@ -681,16 +688,16 @@ class DiagnosticTask(BaseTask):
         )
         if not provenance_file.is_file():
             logger.warning(
-                "No provenance information was written to %s. Unable to "
-                "record provenance for files created by diagnostic script %s "
-                "in task %s",
+                "No provenance information was written to {}. Unable to "
+                "record provenance for files created by diagnostic script {} "
+                "in task {}",
                 provenance_file,
                 self.script,
                 self.name,
             )
             return
 
-        logger.debug("Collecting provenance from %s", provenance_file)
+        logger.debug("Collecting provenance from {}", provenance_file)
         start = time.time()
         table = yaml.safe_load(provenance_file.read_text(encoding="utf-8"))
 
@@ -728,7 +735,7 @@ class DiagnosticTask(BaseTask):
             if not ancestor_files:
                 logger.warning(
                     "No ancestor files specified for recording provenance of "
-                    "%s, created by diagnostic script %s in task %s",
+                    "{}, created by diagnostic script {} in task {}",
                     filename,
                     self.script,
                     self.name,
@@ -737,8 +744,8 @@ class DiagnosticTask(BaseTask):
             ancestors = set()
             if isinstance(ancestor_files, str):
                 logger.warning(
-                    "Ancestor file(s) %s specified for recording provenance "
-                    "of %s, created by diagnostic script %s in task %s is "
+                    "Ancestor file(s) {} specified for recording provenance "
+                    "of {}, created by diagnostic script {} in task {} is "
                     "a string but should be a list of strings",
                     ancestor_files,
                     filename,
@@ -752,16 +759,19 @@ class DiagnosticTask(BaseTask):
                 else:
                     valid = False
                     logger.warning(
-                        "Invalid ancestor file %s specified for recording "
-                        "provenance of %s, created by diagnostic script %s "
-                        "in task %s",
+                        "Invalid ancestor file {} specified for recording "
+                        "provenance of {}, created by diagnostic script {} "
+                        "in task {}",
                         ancestor_file,
                         filename,
                         self.script,
                         self.name,
                     )
 
-            TAGS.replace_tags_in_dict(attributes)
+            TAGS.replace_tags_in_dict(
+                attributes,
+                exclude=("authors", "projects"),
+            )
 
             product = TrackedFile(Path(filename), attributes, ancestors)
             product.initialize_provenance(self.activity)
@@ -771,14 +781,14 @@ class DiagnosticTask(BaseTask):
 
         if not valid:
             logger.warning(
-                "Valid ancestor files for diagnostic script %s in task %s "
-                "are:\n%s",
+                "Valid ancestor files for diagnostic script {} in task {} "
+                "are:\n{}",
                 self.script,
                 self.name,
                 "\n".join(ancestor_products),
             )
         logger.debug(
-            "Collecting provenance of task %s took %.1f seconds",
+            "Collecting provenance of task {} took {:.1f} seconds",
             self.name,
             time.time() - start,
         )
@@ -850,7 +860,7 @@ class TaskSet(set):
     def _run_sequential(self, session: Session) -> None:
         """Run tasks sequentially."""
         n_tasks = len(self.flatten())
-        logger.info("Running %s tasks sequentially", n_tasks)
+        logger.info("Running {} tasks sequentially", n_tasks)
 
         tasks = self.get_independent()
         for task in sorted(tasks, key=lambda t: t.priority):
@@ -893,7 +903,7 @@ class TaskSet(set):
             round(n_available_cpu_cores / n_threaded_dask_schedulers),
         )
         logger.info(
-            "Using the threaded Dask scheduler with %s worker threads per "
+            "Using the threaded Dask scheduler with {} worker threads per "
             "preprocessing task. "
             "See https://docs.esmvaltool.org/projects/ESMValCore/en/"
             "latest/quickstart/configure.html#f5 for more information.",
@@ -918,7 +928,7 @@ class TaskSet(set):
             max_parallel_tasks = available_cpu_count()
         max_parallel_tasks = min(max_parallel_tasks, n_tasks)
         logger.info(
-            "Running %s tasks using %s processes",
+            "Running {} tasks using {} processes",
             n_tasks,
             max_parallel_tasks,
         )
@@ -929,7 +939,8 @@ class TaskSet(set):
             """Assume a task is done if it not scheduled or running."""
             return not (task in scheduled or task in running)
 
-        with multiprocessing.Manager() as manager:
+        context = _get_multiprocessing_context()
+        with context.Manager() as manager:
             # Use a lock to avoid overloading the Dask workers by making only
             # one :class:`esmvalcore.preprocessor.PreprocessingTask` submit its
             # data save task graph to the distributed scheduler at a time.
@@ -940,10 +951,11 @@ class TaskSet(set):
                 None if scheduler_address is None else manager.Lock()
             )
 
-            with (
-                dask.config.set(dask_config),
-                multiprocessing.Pool(processes=max_parallel_tasks) as pool,
-            ):
+            with context.Pool(
+                processes=max_parallel_tasks,
+                initializer=_initialize_worker,
+                initargs=(session, dask.config.config | dask_config),
+            ) as pool:
                 while scheduled or running:
                     # Submit new tasks to pool
                     for task in sorted(scheduled, key=lambda t: t.priority):
@@ -980,10 +992,12 @@ class TaskSet(set):
                         n_scheduled, n_running = len(scheduled), len(running)
                         n_done = n_tasks - n_scheduled - n_running
                         logger.info(
-                            "Progress: %s tasks running, %s tasks waiting for "
-                            "ancestors, %s/%s done",
+                            "Progress: {} {} running, {} {} waiting for "
+                            "ancestors, {}/{} done",
                             n_running,
+                            "task" if n_running == 1 else "tasks",
                             n_scheduled,
+                            "task" if n_scheduled == 1 else "tasks",
                             n_done,
                             n_tasks,
                         )
@@ -991,6 +1005,30 @@ class TaskSet(set):
                 logger.info("Successfully completed all tasks.")
                 pool.close()
                 pool.join()
+
+
+def _get_multiprocessing_context() -> multiprocessing.context.BaseContext:
+    """Get the context used to start worker processes.
+
+    This is the default context of the platform, except that "forkserver" is
+    used instead of "fork", because forking a multi-threaded process can
+    deadlock.
+    """
+    # This function can be removed once Python 3.14 is the lowest supported
+    # version, because "fork" is no longer the default on any platform there.
+    method = multiprocessing.get_start_method()
+    return multiprocessing.get_context(
+        "forkserver" if method == "fork" else method,
+    )
+
+
+def _initialize_worker(session: Session, dask_config: dict[str, Any]) -> None:
+    """Configure a worker process, as it does not inherit configuration."""
+    configure_logging(session.run_dir, session["log_level"])
+    # This also updates the global `esmvalcore.cmor.table.CMOR_TABLES`.
+    # Refer to https://github.com/ESMValGroup/ESMValCore/issues/2954.
+    CFG.update(session)
+    dask.config.set(dask_config)
 
 
 def _copy_results(task, future):

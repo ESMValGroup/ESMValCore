@@ -7,10 +7,10 @@ easily available for the other components of ESMValTool
 from __future__ import annotations
 
 import copy
+import difflib
 import glob
 import importlib
 import json
-import logging
 import os
 from collections import Counter
 from functools import total_ordering
@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
 import yaml
+from loguru import logger
 
 from esmvalcore.exceptions import InvalidConfigParameter, RecipeError
 
@@ -28,7 +29,6 @@ if TYPE_CHECKING:
     from esmvalcore.config import Config, Session
     from esmvalcore.typing import Facets
 
-logger = logging.getLogger(__name__)
 
 CMOR_TABLES: dict[str, InfoBase] = {}
 """dict of str, obj: CMOR info objects.
@@ -91,14 +91,11 @@ def _update_cmor_facets(facets: Facets) -> None:
     else:
         table_entry = None
     if table_entry is None:
-        msg = (
-            f"Variable '{short_name}' "
-            + (
-                f"with branding suffix '{branding_suffix}' "
-                if branding_suffix
-                else ""
-            )
-            + f"not available in table '{mip}' of project '{project}'"
+        msg = _describe_unavailable_variable(
+            project,
+            mip,
+            short_name,
+            branding_suffix,
         )
         raise RecipeError(msg)
     facets["original_short_name"] = table_entry.short_name
@@ -109,7 +106,7 @@ def _update_cmor_facets(facets: Facets) -> None:
                 facets[key] = value
             else:
                 logger.debug(
-                    "Failed to add key %s to variable %s from CMOR table",
+                    "Failed to add key {} to variable {} from CMOR table",
                     key,
                     facets,
                 )
@@ -132,6 +129,34 @@ def _get_mips(project: str, short_name: str) -> list[str]:
         if short_name in table
         or any(short_name == vardef.short_name for vardef in table.values())
     ]
+
+
+def _describe_unavailable_variable(
+    project: str,
+    mip: str,
+    short_name: str,
+    branding_suffix: str | None,
+) -> str:
+    """Describe that a variable is not available in a CMOR table."""
+    if not branding_suffix:
+        return (
+            f"Variable '{short_name}' not available in table '{mip}' of "
+            f"project '{project}'"
+        )
+    text = (
+        f"Variable '{short_name}' with branding suffix '{branding_suffix}' "
+        f"not available in table '{mip}' of project '{project}'"
+    )
+    table = CMOR_TABLES.get(project)
+    if table is None or mip not in table.tables:
+        return text
+    available = sorted(_get_branding_suffixes(project, mip, short_name))
+    if available:
+        text += f". Available branding suffixes are: {', '.join(available)}."
+        close = difflib.get_close_matches(branding_suffix, available, n=1)
+        if close:
+            text += f" Did you mean '{close[0]}'?"
+    return text
 
 
 def _get_branding_suffixes(
@@ -547,11 +572,7 @@ class CMIP6Info(InfoBase):
                     self._load_table(json_file)
                 except Exception:
                     msg = f"Exception raised when loading {json_file}"
-                    # Logger may not be ready at this stage
-                    if logger.handlers:
-                        logger.error(msg)
-                    else:
-                        print(msg)  # noqa: T201
+                    logger.error(msg)
                     raise
 
     def _load_table(self, json_file):
@@ -603,7 +624,7 @@ class CMIP6Info(InfoBase):
                     coord = self.coords[dimension]
                 except KeyError:
                     logger.exception(
-                        "Can not find dimension %s for variable %s",
+                        "Can not find dimension {} for variable {}",
                         dimension,
                         var,
                     )
@@ -1062,11 +1083,7 @@ class CMIP5Info(InfoBase):
                     self._load_table(table_file)
                 except Exception:
                     msg = f"Exception raised when loading {table_file}"
-                    # Logger may not be ready at this stage
-                    if logger.handlers:
-                        logger.error(msg)
-                    else:
-                        print(msg)  # noqa: T201
+                    logger.error(msg)
                     raise
 
     def _load_table(self, table_file: str) -> None:

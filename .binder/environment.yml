@@ -1,0 +1,6 @@
+# Configuration for running the notebooks on https://mybinder.org.
+# The actual environment is installed from pixi.lock by the postBuild script.
+channels:
+  - conda-forge
+dependencies:
+  - pixi

@@ -14,7 +14,6 @@ from esmvalcore.cmor._fixes.cmip5.bnu_esm import (
     Od550Aer,
     SpCo2,
 )
-from esmvalcore.cmor._fixes.common import ClFixHybridPressureCoord
 from esmvalcore.cmor._fixes.fix import GenericFix
 from esmvalcore.cmor.fix import Fix
 from esmvalcore.cmor.table import get_var_info
@@ -32,10 +31,6 @@ class TestCl(unittest.TestCase):
         """Test fix get."""
         fix = Fix.get_fixes("CMIP5", "BNU-ESM", "Amon", "cl")
         assert fix == [Cl(None), GenericFix(None)]
-
-    def test_cl_fix(self):
-        """Test fix for ``cl``."""
-        assert issubclass(Cl, ClFixHybridPressureCoord)
 
     def test_fix_data(self):
         """Test data fix."""

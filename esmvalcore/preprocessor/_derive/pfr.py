@@ -1,6 +1,8 @@
 """Derivation of variable `pfr`."""
 
-import logging
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 import cftime
 import dask.array as da
@@ -8,12 +10,15 @@ import iris
 import numpy as np
 from iris import NameConstraint
 from iris.time import PartialDateTime
+from loguru import logger
 
 from esmvalcore.preprocessor._rolling_window import rolling_window_statistics
 
 from ._baseclass import DerivedVariableBase
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
+
 
 # Constants
 THRESH_TEMPERATURE = 273.15
@@ -24,8 +29,9 @@ class DerivedVariable(DerivedVariableBase):
     """Derivation of variable `pfr` (permafrost extent)."""
 
     @staticmethod
-    def required(project):
+    def required(facets: Facets) -> list[Facets]:
         """Declare the variables needed for derivation."""
+        project = facets["project"]
         if project == "CMIP7":
             return [
                 {

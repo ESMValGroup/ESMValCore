@@ -138,6 +138,17 @@ def test_to_iris_online():
     assert dataset.attributes["source_file"].endswith(".nc")
 
 
+def test_searchable_facets() -> None:
+    """Test that the facets in the mapping can be searched for."""
+    data_source = IntakeESGFDataSource(
+        name="src",
+        project="CMIP6",
+        priority=1,
+        facets={"dataset": "source_id", "short_name": "variable_id"},
+    )
+    assert data_source.searchable_facets == {"dataset", "short_name"}
+
+
 def test_find_data_no_results_sets_debug_info(mocker: MockerFixture) -> None:
     """When catalog.search raises NoSearchResults, find_data should return empty list and set debug_info."""
     data_source = IntakeESGFDataSource(
@@ -234,6 +245,11 @@ def test_find_data(mocker: MockerFixture, monkeypatch: MonkeyPatch) -> None:
         == "CMIP6.CMIP.CCCma.CanESM5.historical.r1i1p1f1.Amon.tas.gn"
     )
     assert hash(dataset) == hash((dataset.name, "v20190429"))
+    # The indices, which remember all search results, are shared with the
+    # catalog of the data source.
+    assert dataset.catalog.indices is cat.indices
+    assert dataset.catalog.last_search is not cat.last_search
+    assert len(dataset.catalog.df) == 1
 
     assert dataset.facets == {
         "activity": "CMIP",
