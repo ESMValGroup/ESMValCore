@@ -940,12 +940,10 @@ class GenericFix(Fix):
         cube_coord: Coord,
     ) -> None:
         """Fix coordinate long_name."""
-        long_name = _COORD_LONG_NAMES.get(
+        cube_coord.long_name = _COORD_LONG_NAMES.get(
             cmor_coord.standard_name,
             cmor_coord.long_name,
         )
-        if long_name:
-            cube_coord.long_name = long_name
 
     def _fix_coord(
         self,

@@ -273,7 +273,6 @@ def test_fix_metadata_coord_long_names() -> None:
     assert fixed_cube.coord("longitude").long_name == "Longitude"
 
 
-@pytest.mark.parametrize("original", ["original", None])
 @pytest.mark.parametrize(
     ("standard_name", "table_long_name", "expected"),
     [
@@ -282,28 +281,23 @@ def test_fix_metadata_coord_long_names() -> None:
         ("latitude", "latitude", "Latitude"),
         ("longitude", "longitude", "Longitude"),
         ("height", "height", "height"),
-        ("height", "", None),
+        ("height", "", ""),
     ],
 )
 def test_fix_coord_long_name(
     generic_fix: GenericFix,
     mocker: MockerFixture,
-    original: str | None,
     standard_name: str,
     table_long_name: str,
-    expected: str | None,
+    expected: str,
 ) -> None:
     """Test ``GenericFix._fix_coord_long_name``."""
     cmor_coord = mocker.Mock(
         standard_name=standard_name,
         long_name=table_long_name,
     )
-    cube_coord = AuxCoord([0.0], long_name=original)
+    cube_coord = AuxCoord([0.0], long_name="original")
 
     generic_fix._fix_coord_long_name(cmor_coord, cube_coord)
 
-    if expected is None:
-        # Empty long names in the CMOR table do not change the coordinate
-        assert cube_coord.long_name == original
-    else:
-        assert cube_coord.long_name == expected
+    assert cube_coord.long_name == expected

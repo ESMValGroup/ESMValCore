@@ -262,8 +262,8 @@ following:
     - Incorrect standard or long names.
     - Long names of coordinates are set from the CMOR table, except for
       pressure, altitude, latitude, and longitude coordinates, which get the
-      long names ``Pressure``, ``Altitude``, ``Latitude``, and ``Longitude``, respectively,
-      to make them consistent across projects.
+      long names ``Pressure``, ``Altitude``, ``Latitude``, and ``Longitude``,
+      respectively, to make them consistent across projects.
     - Incorrect units, if they can be converted to the correct ones.
     - Direction of coordinates.
     - Automatic clipping of longitude to 0 - 360 interval.
