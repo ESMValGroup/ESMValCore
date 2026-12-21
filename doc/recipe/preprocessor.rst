@@ -331,8 +331,8 @@ In ESMValCore we call both types of variables "supplementary variables".
 Preprocessor                                                          Variable short name            Variable standard name
 ===================================================================== ============================== =====================================
 :ref:`area_statistics<area_statistics>` [#f5]_                        ``areacella``, ``areacello``   cell_area
-:ref:`mask_landsea<mask_landsea>` [#f5]_                      ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
-:ref:`mask_landseaice<mask_landseaice>` [#f4]_                            ``sftgif``                     land_ice_area_fraction
+:ref:`mask_landsea<mask_landsea>` [#f5]_                              ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
+:ref:`mask_landseaice<mask_landseaice>` [#f4]_                        ``sftgif``                     land_ice_area_fraction
 :ref:`volume_statistics<volume_statistics>` [#f5]_                    ``volcello``, ``areacello``    ocean_volume, cell_area
 :ref:`weighting_landsea_fraction<weighting_landsea_fraction>` [#f4]_  ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
 :ref:`distance_metric<distance_metric>` [#f6]_                        ``areacella``, ``areacello``   cell_area
