@@ -118,11 +118,9 @@ supported too if proper keyword arguments are specified:
     :ref:`add_supplementary_variables`);
     :func:`~esmvalcore.preprocessor.axis_statistics`: weighted by
     corresponding coordinate bounds.
-.. [#f2] :const:`iris.analysis.COUNT` can either be called with a ``function``
-    which converts an array of data values into a corresponding array of
-    True/False values or with the additional keywords ``above_threshold`` or
-    ``below_threshold`` specifying a threshold value whose exceedances should be
-    counted.
+.. [#f2] :const:`iris.analysis.COUNT` supports the additional keywords 
+    ``above_threshold`` and ``below_threshold`` in the recipe, which will only
+    count values above/below the specified threshold.
 .. [#f3] :const:`iris.analysis.MEDIAN` is not lazy, but much faster than
     :const:`iris.analysis.PERCENTILE`. For a lazy median, use ``percentile``
     with the keyword argument ``percent: 50``.
@@ -149,15 +147,15 @@ Calculate zonal maximum.
       zonal_statistics:
         operator: max
 
-Calculate the number of occurrences of exceedances of 40 within a year:
+Calculate the number of times the value 40 was exceeded within a year:
 
 .. code-block:: yaml
 
   preprocessors:
     count_above_40:
       annual_statistics:
-          operator: count
-          above_threshold: 40
+        operator: count
+        above_threshold: 40
 
 Calculate the 95% percentile over each month separately (will result in 12 time
 steps, one for January, one for February, etc.):
@@ -334,14 +332,14 @@ In ESMValCore we call both types of variables "supplementary variables".
 ===================================================================== ============================== =====================================
 Preprocessor                                                          Variable short name            Variable standard name
 ===================================================================== ============================== =====================================
-:ref:`area_statistics<area_statistics>` [#f5]_                        ``areacella``, ``areacello``   cell_area
-:ref:`mask_landsea<mask_landsea>` [#f5]_                              ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
-:ref:`mask_landseaice<mask_landseaice>` [#f4]_                        ``sftgif``                     land_ice_area_fraction
-:ref:`volume_statistics<volume_statistics>` [#f5]_                    ``volcello``, ``areacello``    ocean_volume, cell_area
-:ref:`weighting_landsea_fraction<weighting_landsea_fraction>` [#f4]_  ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
+:ref:`area_statistics<area_statistics>` [#f4]_                        ``areacella``, ``areacello``   cell_area
+:ref:`mask_landsea<mask_landsea>` [#f4]_                              ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
+:ref:`mask_landseaice<mask_landseaice>` [#f5]_                        ``sftgif``                     land_ice_area_fraction
+:ref:`volume_statistics<volume_statistics>` [#f4]_                    ``volcello``, ``areacello``    ocean_volume, cell_area
+:ref:`weighting_landsea_fraction<weighting_landsea_fraction>` [#f5]_  ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
 :ref:`distance_metric<distance_metric>` [#f6]_                        ``areacella``, ``areacello``   cell_area
 :ref:`histogram<histogram>` [#f6]_                                    ``areacella``, ``areacello``   cell_area
-:ref:`extract_surface_from_atm<extract_surface_from_atm>` [#f4]_      ``ps``                         surface_air_pressure
+:ref:`extract_surface_from_atm<extract_surface_from_atm>` [#f5]_      ``ps``                         surface_air_pressure
 ===================================================================== ============================== =====================================
 
 .. [#f4] This preprocessor requires at least one of the mentioned supplementary
