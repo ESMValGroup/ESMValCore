@@ -93,11 +93,12 @@ supported too if proper keyword arguments are specified:
 ============================== ================================================= =====================================
 `operator`                     Corresponding :class:`~iris.analysis.Aggregator`  Weighted? [#f1]_
 ============================== ================================================= =====================================
+``count``                      :const:`iris.analysis.COUNT` [#f2]_               no
 ``gmean``                      :const:`iris.analysis.GMEAN`                      no
 ``hmean``                      :const:`iris.analysis.HMEAN`                      no
 ``max``                        :const:`iris.analysis.MAX`                        no
 ``mean``                       :const:`iris.analysis.MEAN`                       yes
-``median``                     :const:`iris.analysis.MEDIAN` [#f2]_              no
+``median``                     :const:`iris.analysis.MEDIAN` [#f3]_              no
 ``min``                        :const:`iris.analysis.MIN`                        no
 ``peak``                       :const:`iris.analysis.PEAK`                       no
 ``percentile``                 :const:`iris.analysis.PERCENTILE`                 no
@@ -117,9 +118,13 @@ supported too if proper keyword arguments are specified:
     :ref:`add_supplementary_variables`);
     :func:`~esmvalcore.preprocessor.axis_statistics`: weighted by
     corresponding coordinate bounds.
-.. [#f2] :const:`iris.analysis.MEDIAN` is not lazy, but much faster than
+.. [#f2] :const:`iris.analysis.COUNT` supports the additional keywords
+    ``above_threshold`` and ``below_threshold`` in the recipe, which will only
+    count values above/below the specified threshold.
+.. [#f3] :const:`iris.analysis.MEDIAN` is not lazy, but much faster than
     :const:`iris.analysis.PERCENTILE`. For a lazy median, use ``percentile``
     with the keyword argument ``percent: 50``.
+
 
 Examples
 --------
@@ -141,6 +146,16 @@ Calculate zonal maximum.
     zonal_max:
       zonal_statistics:
         operator: max
+
+Calculate the number of times the value 40 was exceeded within a year:
+
+.. code-block:: yaml
+
+  preprocessors:
+    count_above_40:
+      annual_statistics:
+        operator: count
+        above_threshold: 40
 
 Calculate the 95% percentile over each month separately (will result in 12 time
 steps, one for January, one for February, etc.):
@@ -319,21 +334,21 @@ Preprocessor                                                          Variable s
 ===================================================================== ============================== =====================================
 :ref:`area_statistics<area_statistics>` [#f4]_                        ``areacella``, ``areacello``   cell_area
 :ref:`mask_landsea<mask_landsea>` [#f4]_                              ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
-:ref:`mask_landseaice<mask_landseaice>` [#f3]_                        ``sftgif``                     land_ice_area_fraction
+:ref:`mask_landseaice<mask_landseaice>` [#f5]_                        ``sftgif``                     land_ice_area_fraction
 :ref:`volume_statistics<volume_statistics>` [#f4]_                    ``volcello``, ``areacello``    ocean_volume, cell_area
-:ref:`weighting_landsea_fraction<weighting_landsea_fraction>` [#f3]_  ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
-:ref:`distance_metric<distance_metric>` [#f5]_                        ``areacella``, ``areacello``   cell_area
-:ref:`histogram<histogram>` [#f5]_                                    ``areacella``, ``areacello``   cell_area
-:ref:`extract_surface_from_atm<extract_surface_from_atm>` [#f3]_      ``ps``                         surface_air_pressure
+:ref:`weighting_landsea_fraction<weighting_landsea_fraction>` [#f5]_  ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
+:ref:`distance_metric<distance_metric>` [#f6]_                        ``areacella``, ``areacello``   cell_area
+:ref:`histogram<histogram>` [#f6]_                                    ``areacella``, ``areacello``   cell_area
+:ref:`extract_surface_from_atm<extract_surface_from_atm>` [#f5]_      ``ps``                         surface_air_pressure
 ===================================================================== ============================== =====================================
 
-.. [#f3] This preprocessor requires at least one of the mentioned supplementary
-    variables. If none is defined in the recipe, automatically look for them.
-    If none is found, an error will be raised.
 .. [#f4] This preprocessor prefers at least one of the mentioned supplementary
     variables. If none is defined in the recipe, automatically look for them.
     If none is found, a warning will be raised (but no error).
-.. [#f5] This preprocessor optionally takes one of the mentioned supplementary
+.. [#f5] This preprocessor requires at least one of the mentioned supplementary
+    variables. If none is defined in the recipe, automatically look for them.
+    If none is found, an error will be raised.
+.. [#f6] This preprocessor optionally takes one of the mentioned supplementary
     variables. If none is defined in the recipe, none is added.
 
 Only one of the listed variables is required.
