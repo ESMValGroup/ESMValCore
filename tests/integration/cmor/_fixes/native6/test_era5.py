@@ -214,7 +214,7 @@ def _cmor_plev():
     )
     return DimCoord(
         values,
-        long_name="pressure",
+        long_name="Pressure",
         standard_name="air_pressure",
         units=Unit("Pa"),
         var_name="plev",
