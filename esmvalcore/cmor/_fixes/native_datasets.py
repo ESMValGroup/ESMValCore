@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from iris import NameConstraint
 
+from esmvalcore.cmor._utils import COORD_LONG_NAMES
 from esmvalcore.cmor.fix import Fix
 from esmvalcore.iris_helpers import safe_convert_units
 
@@ -336,7 +337,7 @@ class NativeDatasetFix(Fix):
             coord = cube.coord(coord)
         coord.var_name = "alt16"  # type: ignore
         coord.standard_name = "altitude"  # type: ignore
-        coord.long_name = "altitude"  # type: ignore
+        coord.long_name = COORD_LONG_NAMES["altitude"]  # type: ignore
         coord.convert_units("m")  # type: ignore
         coord.attributes["positive"] = "up"  # type: ignore
         return coord
@@ -435,7 +436,7 @@ class NativeDatasetFix(Fix):
             coord = cube.coord(coord)
         coord.var_name = "plev"  # type: ignore
         coord.standard_name = "air_pressure"  # type: ignore
-        coord.long_name = "pressure"  # type: ignore
+        coord.long_name = COORD_LONG_NAMES["air_pressure"]  # type: ignore
         coord.convert_units("Pa")  # type: ignore
         coord.attributes["positive"] = "down"  # type: ignore
         return coord
@@ -468,7 +469,7 @@ class NativeDatasetFix(Fix):
             coord = cube.coord(coord)
         coord.var_name = "lat"  # type: ignore
         coord.standard_name = "latitude"  # type: ignore
-        coord.long_name = "latitude"  # type: ignore
+        coord.long_name = COORD_LONG_NAMES["latitude"]  # type: ignore
         coord.convert_units("degrees_north")  # type: ignore
         return coord
 
@@ -500,6 +501,6 @@ class NativeDatasetFix(Fix):
             coord = cube.coord(coord)
         coord.var_name = "lon"  # type: ignore
         coord.standard_name = "longitude"  # type: ignore
-        coord.long_name = "longitude"  # type: ignore
+        coord.long_name = COORD_LONG_NAMES["longitude"]  # type: ignore
         coord.convert_units("degrees_east")  # type: ignore
         return coord

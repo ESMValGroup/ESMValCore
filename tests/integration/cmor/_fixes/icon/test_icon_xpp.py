@@ -216,7 +216,7 @@ def check_air_pressure_metadata(cube):
     plev = cube.coord("air_pressure", dim_coords=False)
     assert plev.var_name == "plev"
     assert plev.standard_name == "air_pressure"
-    assert plev.long_name == "pressure"
+    assert plev.long_name == "Pressure"
     assert plev.units == "Pa"
     assert plev.attributes == {"positive": "down"}
     return plev
@@ -257,7 +257,7 @@ def check_lat(cube):
     lat = cube.coord("latitude", dim_coords=False)
     assert lat.var_name == "lat"
     assert lat.standard_name == "latitude"
-    assert lat.long_name == "latitude"
+    assert lat.long_name == "Latitude"
     assert lat.units == "degrees_north"
     assert lat.attributes == {}
     np.testing.assert_allclose(
@@ -288,7 +288,7 @@ def check_lon(cube):
     lon = cube.coord("longitude", dim_coords=False)
     assert lon.var_name == "lon"
     assert lon.standard_name == "longitude"
-    assert lon.long_name == "longitude"
+    assert lon.long_name == "Longitude"
     assert lon.units == "degrees_east"
     assert lon.attributes == {}
     np.testing.assert_allclose(
@@ -367,7 +367,7 @@ def check_mesh(mesh):  # noqa: PLR0915
     mesh_face_lat = mesh.coord(location="face", axis="y")
     assert mesh_face_lat.var_name == "lat"
     assert mesh_face_lat.standard_name == "latitude"
-    assert mesh_face_lat.long_name == "latitude"
+    assert mesh_face_lat.long_name == "Latitude"
     assert mesh_face_lat.units == "degrees_north"
     assert mesh_face_lat.attributes == {}
     np.testing.assert_allclose(
@@ -393,7 +393,7 @@ def check_mesh(mesh):  # noqa: PLR0915
     mesh_face_lon = mesh.coord(location="face", axis="x")
     assert mesh_face_lon.var_name == "lon"
     assert mesh_face_lon.standard_name == "longitude"
-    assert mesh_face_lon.long_name == "longitude"
+    assert mesh_face_lon.long_name == "Longitude"
     assert mesh_face_lon.units == "degrees_east"
     assert mesh_face_lon.attributes == {}
     np.testing.assert_allclose(

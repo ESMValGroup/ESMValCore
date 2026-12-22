@@ -19,6 +19,7 @@ from iris.coord_systems import GeogCS, LambertConformal, RotatedGeogCS
 from iris.fileformats.pp import EARTH_RADIUS
 from loguru import logger
 
+from esmvalcore.cmor._utils import COORD_LONG_NAMES
 from esmvalcore.cmor.fix import Fix
 
 if TYPE_CHECKING:
@@ -319,8 +320,8 @@ class AllVars(Fix):
         lat_coord = cube.coord("latitude")
         lon_coord.var_name = "lon"
         lat_coord.var_name = "lat"
-        lon_coord.long_name = "longitude"
-        lat_coord.long_name = "latitude"
+        lon_coord.long_name = COORD_LONG_NAMES["longitude"]
+        lat_coord.long_name = COORD_LONG_NAMES["latitude"]
         lon_coord.units = "degrees_east"
         lat_coord.units = "degrees_north"
         lon_coord.points, lat_coord.points = transformer.transform(

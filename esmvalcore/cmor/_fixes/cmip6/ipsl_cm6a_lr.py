@@ -4,6 +4,7 @@ from iris.cube import CubeList
 
 from esmvalcore.cmor._fixes.fix import Fix
 from esmvalcore.cmor._fixes.shared import fix_ocean_depth_coord
+from esmvalcore.cmor._utils import COORD_LONG_NAMES
 
 
 class AllVars(Fix):
@@ -49,7 +50,7 @@ class Clcalipso(Fix):
         """
         cube = self.get_cube_from_list(cubes)
         alt_40_coord = cube.coord("height")
-        alt_40_coord.long_name = "altitude"
+        alt_40_coord.long_name = COORD_LONG_NAMES["altitude"]
         alt_40_coord.standard_name = "altitude"
         alt_40_coord.var_name = "alt40"
         return CubeList([cube])

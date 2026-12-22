@@ -6,6 +6,7 @@ from iris.coords import DimCoord
 from iris.exceptions import CoordinateNotFoundError
 
 from esmvalcore.cmor._fixes.fix import Fix
+from esmvalcore.cmor._utils import COORD_LONG_NAMES
 
 
 class Tro3(Fix):
@@ -86,7 +87,7 @@ class AllVars(Fix):
                 plev = DimCoord.from_coord(old)
                 plev.var_name = "plev"
                 plev.standard_name = "air_pressure"
-                plev.long_name = "pressure"
+                plev.long_name = COORD_LONG_NAMES["air_pressure"]
                 cube.add_dim_coord(plev, dims)
             except CoordinateNotFoundError:
                 pass

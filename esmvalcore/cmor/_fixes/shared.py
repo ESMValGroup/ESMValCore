@@ -16,6 +16,7 @@ from iris import NameConstraint
 from loguru import logger
 from scipy.interpolate import interp1d
 
+from esmvalcore.cmor._utils import COORD_LONG_NAMES
 from esmvalcore.iris_helpers import date2num
 
 if TYPE_CHECKING:
@@ -127,7 +128,7 @@ def add_plev_from_altitude(cube):
             bounds=pressure_bounds,
             var_name="plev",
             standard_name="air_pressure",
-            long_name="pressure",
+            long_name=COORD_LONG_NAMES["air_pressure"],
             units="Pa",
         )
         cube.add_aux_coord(pressure_coord, cube.coord_dims(height_coord))
@@ -173,7 +174,7 @@ def add_altitude_from_plev(cube):
             bounds=altitude_bounds,
             var_name="alt",
             standard_name="altitude",
-            long_name="altitude",
+            long_name=COORD_LONG_NAMES["altitude"],
             units="m",
         )
         cube.add_aux_coord(altitude_coord, cube.coord_dims(plev_coord))

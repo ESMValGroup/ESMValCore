@@ -9,6 +9,7 @@ from cf_units import Unit
 from iris.cube import CubeList
 
 from esmvalcore.cmor._fixes.native_datasets import NativeDatasetFix
+from esmvalcore.cmor._utils import COORD_LONG_NAMES
 
 
 class AccessFix(NativeDatasetFix):
@@ -50,7 +51,7 @@ class AccessFix(NativeDatasetFix):
 
         cube.aux_coords[-1].points = np.array(cube.aux_coords[-1].points % 360)
         cube.aux_coords[-1].standard_name = "longitude"
-        cube.aux_coords[-1].long_name = "longitude"
+        cube.aux_coords[-1].long_name = COORD_LONG_NAMES["longitude"]
         cube.aux_coords[-1].var_name = "longitude"
         cube.aux_coords[-1].attributes = None
         cube.aux_coords[-1].units = "degrees"
@@ -61,7 +62,7 @@ class AccessFix(NativeDatasetFix):
             dtype=np.float64,
         )
         cube.aux_coords[-2].standard_name = "latitude"
-        cube.aux_coords[-2].long_name = "latitude"
+        cube.aux_coords[-2].long_name = COORD_LONG_NAMES["latitude"]
         cube.aux_coords[-2].var_name = "latitude"
         cube.aux_coords[-2].attributes = None
         cube.aux_coords[-2].units = "degrees"

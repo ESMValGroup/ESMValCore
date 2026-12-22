@@ -9,6 +9,7 @@ import iris
 from scipy import constants
 
 import esmvalcore.cmor.table
+from esmvalcore.cmor._utils import COORD_LONG_NAMES
 from esmvalcore.iris_helpers import ignore_iris_vague_metadata_warnings
 from esmvalcore.preprocessor._regrid import extract_levels, regrid
 
@@ -37,7 +38,7 @@ def add_longitude_coord(cube):
         bounds=[[0.0, 360.0]],
         var_name="lon",
         standard_name="longitude",
-        long_name="longitude",
+        long_name=COORD_LONG_NAMES["longitude"],
         units="degrees_east",
     )
     new_dim_coords = [(c, cube.coord_dims(c)) for c in cube.dim_coords]

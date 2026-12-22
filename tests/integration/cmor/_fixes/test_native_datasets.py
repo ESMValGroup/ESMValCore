@@ -458,7 +458,7 @@ def test_fix_alt16_metadata(sample_cube, fix):
     assert out_coord is sample_cube.coord("altitude")
     assert out_coord.standard_name == "altitude"
     assert out_coord.var_name == "alt16"
-    assert out_coord.long_name == "altitude"
+    assert out_coord.long_name == "Altitude"
     assert out_coord.units == "m"
     assert out_coord.attributes["positive"] == "up"
     np.testing.assert_allclose(out_coord.points, [2000.0, 4000.0])
@@ -471,7 +471,7 @@ def test_fix_alt16_metadata_from_str(sample_cube, fix):
     assert out_coord is sample_cube.coord("altitude")
     assert out_coord.standard_name == "altitude"
     assert out_coord.var_name == "alt16"
-    assert out_coord.long_name == "altitude"
+    assert out_coord.long_name == "Altitude"
     assert out_coord.units == "m"
     assert out_coord.attributes["positive"] == "up"
     np.testing.assert_allclose(out_coord.points, [2000.0, 4000.0])
@@ -485,7 +485,7 @@ def test_fix_alt16_metadata_from_coord(sample_cube, fix):
     assert out_coord is coord
     assert out_coord.standard_name == "altitude"
     assert out_coord.var_name == "alt16"
-    assert out_coord.long_name == "altitude"
+    assert out_coord.long_name == "Altitude"
     assert out_coord.units == "m"
     assert out_coord.attributes["positive"] == "up"
     np.testing.assert_allclose(out_coord.points, [2.0])
@@ -538,7 +538,7 @@ def test_fix_plev_metadata(sample_cube, fix):
     assert out_coord is sample_cube.coord("air_pressure")
     assert out_coord.standard_name == "air_pressure"
     assert out_coord.var_name == "plev"
-    assert out_coord.long_name == "pressure"
+    assert out_coord.long_name == "Pressure"
     assert out_coord.units == "Pa"
     assert out_coord.attributes["positive"] == "down"
     np.testing.assert_allclose(out_coord.points, [100000.0, 90000.0])
@@ -551,7 +551,7 @@ def test_fix_plev_metadata_from_str(sample_cube, fix):
     assert out_coord is sample_cube.coord("air_pressure")
     assert out_coord.standard_name == "air_pressure"
     assert out_coord.var_name == "plev"
-    assert out_coord.long_name == "pressure"
+    assert out_coord.long_name == "Pressure"
     assert out_coord.units == "Pa"
     assert out_coord.attributes["positive"] == "down"
     np.testing.assert_allclose(out_coord.points, [100000.0, 90000.0])
@@ -565,7 +565,7 @@ def test_fix_plev_metadata_from_coord(sample_cube, fix):
     assert out_coord is coord
     assert out_coord.standard_name == "air_pressure"
     assert out_coord.var_name == "plev"
-    assert out_coord.long_name == "pressure"
+    assert out_coord.long_name == "Pressure"
     assert out_coord.units == "Pa"
     assert out_coord.attributes["positive"] == "down"
     np.testing.assert_allclose(out_coord.points, [1.0])
@@ -578,7 +578,7 @@ def test_fix_lat_metadata(sample_cube, fix):
     assert out_coord is sample_cube.coord("latitude")
     assert out_coord.standard_name == "latitude"
     assert out_coord.var_name == "lat"
-    assert out_coord.long_name == "latitude"
+    assert out_coord.long_name == "Latitude"
     assert out_coord.units == "degrees_north"
     np.testing.assert_allclose(out_coord.points, [180.0])
     assert out_coord.bounds is None
@@ -590,7 +590,7 @@ def test_fix_lat_metadata_from_str(sample_cube, fix):
     assert out_coord is sample_cube.coord("latitude")
     assert out_coord.standard_name == "latitude"
     assert out_coord.var_name == "lat"
-    assert out_coord.long_name == "latitude"
+    assert out_coord.long_name == "Latitude"
     assert out_coord.units == "degrees_north"
     np.testing.assert_allclose(out_coord.points, [180.0])
     assert out_coord.bounds is None
@@ -603,7 +603,7 @@ def test_fix_lat_metadata_from_coord(sample_cube, fix):
     assert out_coord is coord
     assert out_coord.standard_name == "latitude"
     assert out_coord.var_name == "lat"
-    assert out_coord.long_name == "latitude"
+    assert out_coord.long_name == "Latitude"
     assert out_coord.units == "degrees_north"
     np.testing.assert_allclose(out_coord.points, [0.0])
     assert out_coord.bounds is None
@@ -615,7 +615,7 @@ def test_fix_lon_metadata(sample_cube, fix):
     assert out_coord is sample_cube.coord("longitude")
     assert out_coord.standard_name == "longitude"
     assert out_coord.var_name == "lon"
-    assert out_coord.long_name == "longitude"
+    assert out_coord.long_name == "Longitude"
     assert out_coord.units == "degrees_east"
     np.testing.assert_allclose(out_coord.points, [180.0])
     assert out_coord.bounds is None
@@ -627,7 +627,7 @@ def test_fix_lon_metadata_from_str(sample_cube, fix):
     assert out_coord is sample_cube.coord("longitude")
     assert out_coord.standard_name == "longitude"
     assert out_coord.var_name == "lon"
-    assert out_coord.long_name == "longitude"
+    assert out_coord.long_name == "Longitude"
     assert out_coord.units == "degrees_east"
     np.testing.assert_allclose(out_coord.points, [180.0])
     assert out_coord.bounds is None
@@ -640,7 +640,7 @@ def test_fix_lon_metadata_from_coord(sample_cube, fix):
     assert out_coord is coord
     assert out_coord.standard_name == "longitude"
     assert out_coord.var_name == "lon"
-    assert out_coord.long_name == "longitude"
+    assert out_coord.long_name == "Longitude"
     assert out_coord.units == "degrees_east"
     np.testing.assert_allclose(out_coord.points, [0.0])
     assert out_coord.bounds is None
