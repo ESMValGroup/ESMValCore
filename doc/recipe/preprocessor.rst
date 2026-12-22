@@ -328,14 +328,14 @@ In ESMValCore we call both types of variables "supplementary variables".
 ===================================================================== ============================== =====================================
 Preprocessor                                                          Variable short name            Variable standard name
 ===================================================================== ============================== =====================================
-:ref:`area_statistics<area_statistics>` [#f5]_                        ``areacella``, ``areacello``   cell_area
-:ref:`mask_landsea<mask_landsea>` [#f5]_                              ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
-:ref:`mask_landseaice<mask_landseaice>` [#f4]_                        ``sftgif``                     land_ice_area_fraction
-:ref:`volume_statistics<volume_statistics>` [#f5]_                    ``volcello``, ``areacello``    ocean_volume, cell_area
-:ref:`weighting_landsea_fraction<weighting_landsea_fraction>` [#f4]_  ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
+:ref:`area_statistics<area_statistics>` [#f4]_                        ``areacella``, ``areacello``   cell_area
+:ref:`mask_landsea<mask_landsea>` [#f4]_                              ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
+:ref:`mask_landseaice<mask_landseaice>` [#f5]_                        ``sftgif``                     land_ice_area_fraction
+:ref:`volume_statistics<volume_statistics>` [#f4]_                    ``volcello``, ``areacello``    ocean_volume, cell_area
+:ref:`weighting_landsea_fraction<weighting_landsea_fraction>` [#f5]_  ``sftlf``, ``sftof``           land_area_fraction, sea_area_fraction
 :ref:`distance_metric<distance_metric>` [#f6]_                        ``areacella``, ``areacello``   cell_area
 :ref:`histogram<histogram>` [#f6]_                                    ``areacella``, ``areacello``   cell_area
-:ref:`extract_surface_from_atm<extract_surface_from_atm>` [#f4]_      ``ps``                         surface_air_pressure
+:ref:`extract_surface_from_atm<extract_surface_from_atm>` [#f5]_      ``ps``                         surface_air_pressure
 ===================================================================== ============================== =====================================
 
 .. [#f4] This preprocessor requires at least one of the mentioned supplementary
