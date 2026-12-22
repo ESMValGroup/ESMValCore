@@ -210,7 +210,7 @@ ALT_COORD = iris.coords.AuxCoord(
     standard_name="altitude",
     units="m",
     var_name="alt",
-    long_name="altitude",
+    long_name="Altitude",
 )
 ALT_COORD_MASKED = ALT_COORD.copy(np.ma.masked_equal([0.0], 0.0))
 ALT_COORD_NB = iris.coords.AuxCoord(
@@ -218,13 +218,13 @@ ALT_COORD_NB = iris.coords.AuxCoord(
     standard_name="altitude",
     units="m",
     var_name="alt",
-    long_name="altitude",
+    long_name="Altitude",
 )
 ALT_COORD_KM = iris.coords.AuxCoord(
     [0.0],
     bounds=[[-0.1, 0.5]],
     var_name="alt",
-    long_name="altitude",
+    long_name="Altitude",
     standard_name="altitude",
     units="km",
 )
@@ -234,7 +234,7 @@ P_COORD = iris.coords.AuxCoord(
     standard_name="air_pressure",
     units="Pa",
     var_name="plev",
-    long_name="pressure",
+    long_name="Pressure",
 )
 P_COORD_MASKED = P_COORD.copy(np.ma.masked_equal([0.0], 0.0))
 P_COORD_NB = iris.coords.AuxCoord(
@@ -242,7 +242,7 @@ P_COORD_NB = iris.coords.AuxCoord(
     standard_name="air_pressure",
     units="Pa",
     var_name="plev",
-    long_name="pressure",
+    long_name="Pressure",
 )
 CUBE_ALT = iris.cube.Cube(
     [1.0],
@@ -320,7 +320,7 @@ P_COORD_HPA = iris.coords.AuxCoord(
     bounds=[[1025.32, 954.60]],
     var_name="plev",
     standard_name="air_pressure",
-    long_name="pressure",
+    long_name="Pressure",
     units="hPa",
 )
 CUBE_PLEV = iris.cube.Cube(

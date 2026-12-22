@@ -119,7 +119,7 @@ def check_lat(cube):
     lat = cube.coord("latitude", dim_coords=True)
     assert lat.var_name == "lat"
     assert lat.standard_name == "latitude"
-    assert lat.long_name == "latitude"
+    assert lat.long_name == "Latitude"
     assert lat.units == "degrees_north"
     np.testing.assert_allclose(
         lat.points,
@@ -148,7 +148,7 @@ def check_lon(cube):
     lon = cube.coord("longitude", dim_coords=True)
     assert lon.var_name == "lon"
     assert lon.standard_name == "longitude"
-    assert lon.long_name == "longitude"
+    assert lon.long_name == "Longitude"
     assert lon.units == "degrees_east"
     np.testing.assert_allclose(
         lon.points,
@@ -284,7 +284,7 @@ def test_only_latitude(monkeypatch):
     new_lat_coord = cube.coord("latitude")
     assert new_lat_coord.var_name == "lat"
     assert new_lat_coord.standard_name == "latitude"
-    assert new_lat_coord.long_name == "latitude"
+    assert new_lat_coord.long_name == "Latitude"
     assert new_lat_coord.units == "degrees_north"
 
     # Check latitude data
@@ -338,7 +338,7 @@ def test_only_longitude(monkeypatch):
     new_lon_coord = cube.coord("longitude")
     assert new_lon_coord.var_name == "lon"
     assert new_lon_coord.standard_name == "longitude"
-    assert new_lon_coord.long_name == "longitude"
+    assert new_lon_coord.long_name == "Longitude"
     assert new_lon_coord.units == "degrees_east"
 
     # Check longitude data

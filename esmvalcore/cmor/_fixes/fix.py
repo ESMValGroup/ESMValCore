@@ -19,6 +19,7 @@ from iris.util import reverse
 from loguru import logger
 
 from esmvalcore.cmor._utils import (
+    COORD_LONG_NAMES,
     _get_alternative_generic_lev_coord,
     _get_generic_lev_coord_names,
     _get_new_generic_level_coord,
@@ -46,16 +47,6 @@ if TYPE_CHECKING:
 generic_fix_logger = logger.patch(
     lambda r: r.update(name=f"{__name__}.genericfix"),
 )
-
-# Long names for coordinates that are used instead of the ones from the CMOR
-# tables, to make them consistent across projects. See
-# https://github.com/ESMValGroup/ESMValCore/issues/3003
-_COORD_LONG_NAMES = {
-    "air_pressure": "Pressure",
-    "altitude": "Altitude",
-    "latitude": "Latitude",
-    "longitude": "Longitude",
-}
 
 
 class Fix:
@@ -940,7 +931,7 @@ class GenericFix(Fix):
         cube_coord: Coord,
     ) -> None:
         """Fix coordinate long_name."""
-        cube_coord.long_name = _COORD_LONG_NAMES.get(
+        cube_coord.long_name = COORD_LONG_NAMES.get(
             cmor_coord.standard_name,
             cmor_coord.long_name,
         )

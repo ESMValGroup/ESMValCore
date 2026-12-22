@@ -283,7 +283,7 @@ def check_air_pressure_metadata(cube):
     plev = cube.coord("air_pressure", dim_coords=False)
     assert plev.var_name == "plev"
     assert plev.standard_name == "air_pressure"
-    assert plev.long_name == "pressure"
+    assert plev.long_name == "Pressure"
     assert plev.units == "Pa"
     assert plev.attributes == {"positive": "down"}
     return plev
@@ -335,7 +335,7 @@ def check_lat(cube):
     lat = cube.coord("latitude", dim_coords=False)
     assert lat.var_name == "lat"
     assert lat.standard_name == "latitude"
-    assert lat.long_name == "latitude"
+    assert lat.long_name == "Latitude"
     assert lat.units == "degrees_north"
     assert lat.attributes == {}
     np.testing.assert_allclose(
@@ -366,7 +366,7 @@ def check_lon(cube):
     lon = cube.coord("longitude", dim_coords=False)
     assert lon.var_name == "lon"
     assert lon.standard_name == "longitude"
-    assert lon.long_name == "longitude"
+    assert lon.long_name == "Longitude"
     assert lon.units == "degrees_east"
     assert lon.attributes == {}
     np.testing.assert_allclose(
@@ -445,7 +445,7 @@ def check_mesh(mesh):  # noqa: PLR0915
     mesh_face_lat = mesh.coord(location="face", axis="y")
     assert mesh_face_lat.var_name == "lat"
     assert mesh_face_lat.standard_name == "latitude"
-    assert mesh_face_lat.long_name == "latitude"
+    assert mesh_face_lat.long_name == "Latitude"
     assert mesh_face_lat.units == "degrees_north"
     assert mesh_face_lat.attributes == {}
     np.testing.assert_allclose(
@@ -471,7 +471,7 @@ def check_mesh(mesh):  # noqa: PLR0915
     mesh_face_lon = mesh.coord(location="face", axis="x")
     assert mesh_face_lon.var_name == "lon"
     assert mesh_face_lon.standard_name == "longitude"
-    assert mesh_face_lon.long_name == "longitude"
+    assert mesh_face_lon.long_name == "Longitude"
     assert mesh_face_lon.units == "degrees_east"
     assert mesh_face_lon.attributes == {}
     np.testing.assert_allclose(
@@ -1678,7 +1678,7 @@ def test_only_latitude(monkeypatch):
     new_lat_coord = cube.coord("latitude")
     assert new_lat_coord.var_name == "lat"
     assert new_lat_coord.standard_name == "latitude"
-    assert new_lat_coord.long_name == "latitude"
+    assert new_lat_coord.long_name == "Latitude"
     assert new_lat_coord.units == "degrees_north"
 
     # Check latitude data
@@ -1731,7 +1731,7 @@ def test_only_longitude(monkeypatch):
     new_lon_coord = cube.coord("longitude")
     assert new_lon_coord.var_name == "lon"
     assert new_lon_coord.standard_name == "longitude"
-    assert new_lon_coord.long_name == "longitude"
+    assert new_lon_coord.long_name == "Longitude"
     assert new_lon_coord.units == "degrees_east"
 
     # Check longitude data
@@ -2404,7 +2404,7 @@ def test_fix_height_alt16(bounds, simple_unstructured_cube):
     alt16 = fixed_cube.coord("altitude", dim_coords=False)
     assert alt16.var_name == "alt16"
     assert alt16.standard_name == "altitude"
-    assert alt16.long_name == "altitude"
+    assert alt16.long_name == "Altitude"
     assert alt16.units == "m"
     assert alt16.attributes == {"positive": "up"}
     assert fixed_cube.coord_dims("altitude") == (1, 2)

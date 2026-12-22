@@ -120,7 +120,7 @@ def test_clcalipso_fix_metadata(clcalipso_cubes):
     assert len(cubes) == 1
     cube = cubes[0]
     coord = cube.coord("altitude")
-    assert coord.long_name == "altitude"
+    assert coord.long_name == "Altitude"
     assert coord.standard_name == "altitude"
     assert coord.var_name == "alt40"
 

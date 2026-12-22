@@ -17,6 +17,17 @@ if TYPE_CHECKING:
     from esmvalcore.cmor.table import CoordinateInfo, VariableInfo
 
 
+# Long names for coordinates that are used instead of the ones from the CMOR
+# tables, to make them consistent across projects. Use these whenever
+# creating or renaming one of these coordinates. See
+# https://github.com/ESMValGroup/ESMValCore/issues/3003
+COORD_LONG_NAMES = {
+    "air_pressure": "Pressure",
+    "altitude": "Altitude",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+}
+
 _ALTERNATIVE_GENERIC_LEV_COORDS = {
     "alevel": {
         "CMIP5": ["alt40", "plevs"],
