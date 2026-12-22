@@ -47,6 +47,16 @@ generic_fix_logger = logger.patch(
     lambda r: r.update(name=f"{__name__}.genericfix"),
 )
 
+# Long names for coordinates that are used instead of the ones from the CMOR
+# tables, to make them consistent across projects. See
+# https://github.com/ESMValGroup/ESMValCore/issues/3003
+_COORD_LONG_NAMES = {
+    "air_pressure": "Pressure",
+    "altitude": "Altitude",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+}
+
 
 class Fix:
     """Base class for dataset fixes."""
@@ -924,6 +934,17 @@ class GenericFix(Fix):
 
         return cube
 
+    @staticmethod
+    def _fix_coord_long_name(
+        cmor_coord: CoordinateInfo,
+        cube_coord: Coord,
+    ) -> None:
+        """Fix coordinate long_name."""
+        cube_coord.long_name = _COORD_LONG_NAMES.get(
+            cmor_coord.standard_name,
+            cmor_coord.long_name,
+        )
+
     def _fix_coord(
         self,
         cube: Cube,
@@ -931,6 +952,7 @@ class GenericFix(Fix):
         cube_coord: Coord,
     ) -> tuple[Cube, Coord]:
         """Fix non-time coordinate."""
+        self._fix_coord_long_name(cmor_coord, cube_coord)
         self._fix_coord_units(cube, cmor_coord, cube_coord)
         (cube, cube_coord) = self._fix_longitude_0_360(
             cube,
@@ -960,6 +982,7 @@ class GenericFix(Fix):
 
             # Fixes for time coord are done separately
             if cube_coord.var_name == "time":
+                self._fix_coord_long_name(cmor_coord, cube_coord)
                 continue
 
             # Fixes

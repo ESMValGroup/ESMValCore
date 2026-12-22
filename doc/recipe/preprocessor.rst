@@ -250,8 +250,8 @@ Checks include, but are not limited to:
    - Correctness of variable names, units and other metadata.
    - Compliance with the valid minimum and maximum values allowed if defined.
 
-The most relevant (i.e. a missing coordinate) will raise an error while others
-(i.e an incorrect long name) will be reported as a warning.
+The most relevant (e.g. a missing coordinate) will raise an error while others
+(e.g. a missing requested coordinate value) will be reported as a warning.
 ``check_level`` determines how strict the check will be
 :ref:`configuration option <config_options>`, as described in
 :ref:`cmor_check_strictness`.
@@ -260,6 +260,10 @@ Some of those issues will be fixed automatically by the tool, including the
 following:
 
     - Incorrect standard or long names.
+    - Long names of coordinates are set from the CMOR table, except for
+      pressure, altitude, latitude, and longitude coordinates, which get the
+      long names ``Pressure``, ``Altitude``, ``Latitude``, and ``Longitude``,
+      respectively, to make them consistent across projects.
     - Incorrect units, if they can be converted to the correct ones.
     - Direction of coordinates.
     - Automatic clipping of longitude to 0 - 360 interval.
