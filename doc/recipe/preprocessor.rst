@@ -118,7 +118,7 @@ supported too if proper keyword arguments are specified:
     :ref:`add_supplementary_variables`);
     :func:`~esmvalcore.preprocessor.axis_statistics`: weighted by
     corresponding coordinate bounds.
-.. [#f2] :const:`iris.analysis.COUNT` supports the additional keywords 
+.. [#f2] :const:`iris.analysis.COUNT` supports the additional keywords
     ``above_threshold`` and ``below_threshold`` in the recipe, which will only
     count values above/below the specified threshold.
 .. [#f3] :const:`iris.analysis.MEDIAN` is not lazy, but much faster than
@@ -342,12 +342,12 @@ Preprocessor                                                          Variable s
 :ref:`extract_surface_from_atm<extract_surface_from_atm>` [#f5]_      ``ps``                         surface_air_pressure
 ===================================================================== ============================== =====================================
 
-.. [#f4] This preprocessor requires at least one of the mentioned supplementary
-    variables. If none is defined in the recipe, automatically look for them.
-    If none is found, an error will be raised.
-.. [#f5] This preprocessor prefers at least one of the mentioned supplementary
+.. [#f4] This preprocessor prefers at least one of the mentioned supplementary
     variables. If none is defined in the recipe, automatically look for them.
     If none is found, a warning will be raised (but no error).
+.. [#f5] This preprocessor requires at least one of the mentioned supplementary
+    variables. If none is defined in the recipe, automatically look for them.
+    If none is found, an error will be raised.
 .. [#f6] This preprocessor optionally takes one of the mentioned supplementary
     variables. If none is defined in the recipe, none is added.
 
