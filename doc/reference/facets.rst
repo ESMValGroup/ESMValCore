@@ -28,10 +28,7 @@ project specific facet names used on ESGF.
 CMIP7
 -----
 
-`Official CMIP7 facets <https://wcrp-cmip.github.io/cmip7-guidance/docs/CMIP7/Global_Attributes/>`__.
-
-.. note::
-    This mapping is preliminary as no CMIP7 data has been published on ESGF yet.
+`Official CMIP7 facets <https://wcrp-cmip.github.io/cmip7-guidance/latest/CMIP7/Global_Attributes/>`__.
 
 +----------------------+------------------------------+
 | ESMValCore facet     | ESGF facet                   |
@@ -66,7 +63,7 @@ CMIP7
 CMIP6
 -----
 
-`Official CMIP6 facets <https://wcrp-cmip.github.io/cmip7-guidance/docs/CMIP6/global_attributes/>`__.
+`Official CMIP6 facets <https://wcrp-cmip.github.io/cmip7-guidance/latest/CMIP6/global_attributes/>`__.
 
 +----------------------+---------------------------+
 | ESMValCore facet     | ESGF facet                |
