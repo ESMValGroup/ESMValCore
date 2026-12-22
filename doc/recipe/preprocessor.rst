@@ -147,7 +147,7 @@ Calculate zonal maximum.
       zonal_statistics:
         operator: max
 
-Calculate the number of occurrences of exceedances of 40 within a year:
+Calculate the number of times the value 40 was exceeded within a year:
 
 .. code-block:: yaml
 
