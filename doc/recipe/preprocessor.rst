@@ -156,8 +156,8 @@ Calculate the number of occurrences of exceedances of 40 within a year:
   preprocessors:
     count_above_40:
       annual_statistics:
-          operator: count
-          above_threshold: 40
+        operator: count
+        above_threshold: 40
 
 Calculate the 95% percentile over each month separately (will result in 12 time
 steps, one for January, one for February, etc.):
