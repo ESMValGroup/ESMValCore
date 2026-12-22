@@ -118,11 +118,9 @@ supported too if proper keyword arguments are specified:
     :ref:`add_supplementary_variables`);
     :func:`~esmvalcore.preprocessor.axis_statistics`: weighted by
     corresponding coordinate bounds.
-.. [#f2] :const:`iris.analysis.COUNT` can either be called with a ``function``
-    which converts an array of data values into a corresponding array of
-    True/False values or with the additional keywords ``above_threshold`` or
-    ``below_threshold`` specifying a threshold value whose exceedances should be
-    counted.
+.. [#f2] :const:`iris.analysis.COUNT` supports the additional keywords 
+    ``above_threshold`` and ``below_threshold`` in the recipe, which will only
+    count values above/below the specified threshold.
 .. [#f3] :const:`iris.analysis.MEDIAN` is not lazy, but much faster than
     :const:`iris.analysis.PERCENTILE`. For a lazy median, use ``percentile``
     with the keyword argument ``percent: 50``.
