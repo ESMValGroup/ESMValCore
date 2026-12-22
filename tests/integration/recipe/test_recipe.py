@@ -193,10 +193,9 @@ def test_recipe_missing_scripts(get_recipe, tmp_path, session):
                 ensemble: r1i1p1
                 timerange: 1999/2002
         """)
-    exc_message = "Missing scripts section in diagnostic 'diagnostic_name'."
-    with pytest.raises(RecipeError) as exc:
+    msg = "diagnostics > diagnostic_name: missing required key 'scripts'."
+    with pytest.raises(RecipeError, match=re.escape(msg)):
         get_recipe(tmp_path, content, session)
-    assert str(exc.value) == exc_message
 
 
 def test_recipe_duplicate_var_script_name(get_recipe, tmp_path, session):
@@ -659,10 +658,13 @@ def test_invalid_preprocessor(
             scripts: null
         """)
 
-    with pytest.raises(RecipeError) as error:
+    msg = (
+        "diagnostics > diagnostic_name > variables > chl > preprocessor: "
+        "unknown value 'not_defined'. Not defined in the `preprocessors` "
+        "section."
+    )
+    with pytest.raises(RecipeError, match=re.escape(msg)):
         get_recipe(tmp_path, content, session)
-    msg = "Unknown preprocessor 'not_defined' in .*"
-    assert re.match(msg, error.value.failed_tasks[0].message)
 
 
 def test_disable_preprocessor_function(
