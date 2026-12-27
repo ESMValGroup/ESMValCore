@@ -74,7 +74,7 @@ FACETS = {
         "activity": "activity_id",
         "dataset": "source_id",
         "driver": "driving_source_id",
-        "domain": "domain",
+        "domain": "domain_id",
         "ensemble": "driving_variant_label",
         "exp": "driving_experiment_id",
         "frequency": "frequency",

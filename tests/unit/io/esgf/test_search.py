@@ -126,7 +126,7 @@ ESGF_FACETS = (
         "activity_id": "DD",
         "source_id": "ICON-CLM-202407-1-1",
         "driving_source_id": "CNRM-ESM2-1",
-        "domain": "EUR-12",
+        "domain_id": "EUR-12",
         "driving_variant_label": "r1i1p1f2",
         "driving_experiment_id": "historical",
         "frequency": "mon",
