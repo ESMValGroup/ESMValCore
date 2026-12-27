@@ -1,5 +1,9 @@
 """Test derivation of ``toz``."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import dask.array as da
 import iris
 import numpy as np
@@ -8,6 +12,9 @@ import pytest
 from esmvalcore.preprocessor._derive import toz
 
 from .test_co2s import get_coord_spec, get_ps_cube
+
+if TYPE_CHECKING:
+    from esmvalcore.typing import Facets
 
 
 def get_masked_o3_cube():
@@ -187,16 +194,74 @@ def test_toz_calculate_unmasked_cubes(unmasked_cubes):
     )
 
 
+P19_REQUIRED_VARS = [
+    {
+        "short_name": "o3",
+        "branding_suffix": "tavg-p19-hxy-air",
+        "mip": "atmosChem",
+    },
+    {
+        "short_name": "ps",
+        "branding_suffix": "tavg-u-hxy-u",
+        "mip": "atmos",
+    },
+]
+
+
 @pytest.mark.parametrize(
-    ("project", "out"),
+    ("facets", "required_vars"),
     [
-        ("CMIP5", [{"short_name": "tro3"}, {"short_name": "ps"}]),
-        ("TEST", [{"short_name": "tro3"}, {"short_name": "ps"}]),
-        ("CMIP6", [{"short_name": "o3"}, {"short_name": "ps", "mip": "Amon"}]),
+        ({"project": "OBS"}, [{"short_name": "tro3"}, {"short_name": "ps"}]),
+        ({"project": "CMIP5"}, [{"short_name": "tro3"}, {"short_name": "ps"}]),
+        (
+            {"project": "CMIP6"},
+            [
+                {"short_name": "o3"},
+                {"short_name": "ps", "mip": "Amon"},
+            ],
+        ),
+        ({"project": "CMIP7"}, P19_REQUIRED_VARS),
+        (
+            {"project": "CMIP7", "branding_suffix": "invalid"},
+            P19_REQUIRED_VARS,
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-p19-hxy-air"},
+            P19_REQUIRED_VARS,
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-p39-hy-u"},
+            [
+                {
+                    "short_name": "o3",
+                    "branding_suffix": "tavg-p39-hy-u",
+                    "mip": "atmosChem",
+                },
+                {
+                    "short_name": "ps",
+                    "branding_suffix": "tavg-u-hxy-u",
+                    "mip": "atmos",
+                },
+            ],
+        ),
+        (
+            {"project": "CMIP7", "branding_suffix": "tavg-al-hxy-u"},
+            [
+                {
+                    "short_name": "o3",
+                    "branding_suffix": "tavg-al-hxy-u",
+                    "mip": "atmosChem",
+                },
+                {
+                    "short_name": "ps",
+                    "branding_suffix": "tavg-u-hxy-u",
+                    "mip": "atmos",
+                },
+            ],
+        ),
     ],
 )
-def test_toz_required(project, out):
+def test_required(facets: Facets, required_vars: list[Facets]) -> None:
     """Test function ``required``."""
-    derived_var = toz.DerivedVariable()
-    output = derived_var.required({"project": project})
-    assert output == out
+    output = toz.DerivedVariable().required(facets)
+    assert output == required_vars

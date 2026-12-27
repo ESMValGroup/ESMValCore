@@ -52,8 +52,22 @@ def test_amoc_preamble(cubes):
         {"short_name": "msftmyz", "mip": "Omon"},
     ]
     assert derived_var.required({"project": "CMIP6"}) == [
-        {"short_name": "msftmz", "optional": True},
-        {"short_name": "msftyz", "optional": True},
+        {"short_name": "msftmz", "mip": "Omon", "optional": True},
+        {"short_name": "msftyz", "mip": "Omon", "optional": True},
+    ]
+    assert derived_var.required({"project": "CMIP7"}) == [
+        {
+            "short_name": "msftm",
+            "branding_suffix": "tavg-ol-hyb-sea",
+            "mip": "ocean",
+            "frequency": "mon",
+        },
+        {
+            "short_name": "msfty",
+            "branding_suffix": "tavg-ol-ht-sea",
+            "mip": "ocean",
+            "frequency": "mon",
+        },
     ]
     assert derived_var.required({"project": "ICON"}) == [
         {"short_name": "msftmz", "mip": "Omon"},
