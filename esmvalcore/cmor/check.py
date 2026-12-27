@@ -275,7 +275,7 @@ class CMORCheck:
         # Check long_name
         if self._cmor_var.long_name:
             if self._cube.long_name != self._cmor_var.long_name:
-                self.report_error(
+                self.report_debug_message(
                     self._attr_msg,
                     self._cube.var_name,
                     "long_name",

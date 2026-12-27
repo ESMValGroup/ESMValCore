@@ -854,7 +854,7 @@ def _get_name_and_shape_key(
     src_cube: Cube,
     tgt_cube: Cube,
     scheme: NamedHorizontalScheme | dict,
-) -> tuple[str, tuple[int, ...]]:
+) -> tuple[str, *tuple[tuple[int, ...], ...]]:
     """Get dict key from scheme name and coordinate shapes."""
     name = str(scheme)
     shapes = [c.shape for c in _get_coord_key(src_cube, tgt_cube)]
