@@ -184,7 +184,8 @@ For example, Python's ``None`` is YAML's ``null``, Python's ``True`` is YAML's
      - :obj:`bool`
      - ``False``
    * - ``log_level``
-     - Log level of the console (``debug``, ``info``, ``warning``, ``error``).
+     - Log level of the console (``debug``, ``info``, ``warning``, ``error``,
+       or ``critical``).
      - :obj:`str`
      - ``info``
    * - ``logging``
@@ -674,7 +675,34 @@ Available options:
 |                               | negative value disables any progress   |                             |                                        |
 |                               | reporting. A progress bar is only      |                             |                                        |
 |                               | shown if ``max_parallel_tasks: 1``.    |                             |                                        |
+|                               | Progress is only reported if           |                             |                                        |
+|                               | ``log_level`` is ``debug`` or          |                             |                                        |
+|                               | ``info``.                              |                             |                                        |
 +-------------------------------+----------------------------------------+-----------------------------+----------------------------------------+
+
+
+The ``esmvaltool`` command uses colors in its output when it writes to a
+terminal. Set the environment variable ``NO_COLOR`` to any value to turn this
+off, see https://no-color.org.
+
+
+When ESMValCore is used as a Python library, for example through the
+:class:`esmvalcore.dataset.Dataset` class, it does not show any log messages.
+ESMValCore uses `loguru <https://loguru.readthedocs.io>`__ for logging, so
+the messages can be shown with
+
+.. code:: python
+
+   import sys
+
+   from loguru import logger
+
+   logger.remove()  # Remove the default handler, which shows all messages.
+   logger.add(sys.stderr, level="INFO")
+   logger.enable("esmvalcore")
+
+An exception is :meth:`esmvalcore.experimental.recipe.Recipe.run`, which
+configures logging unless it is called with ``enable_logging=False``.
 
 
 .. _config-projects:
@@ -1099,11 +1127,12 @@ The default settings are:
     search_connection:
       urls:
         - 'https://esgf-node.ornl.gov/esgf-1-5-bridge'
+        - 'https://esg-dn1.nsc.liu.se/esg-search'
+        - 'https://esgf.nci.org.au/esg-search'
+        # The following ESGF index nodes may have been retired:
         - 'https://esgf.ceda.ac.uk/esg-search'
         - 'https://esgf-data.dkrz.de/esg-search'
         - 'https://esgf-node.ipsl.upmc.fr/esg-search'
-        - 'https://esg-dn1.nsc.liu.se/esg-search'
-        - 'https://esgf.nci.org.au/esg-search'
         - 'https://esgf.nccs.nasa.gov/esg-search'
         - 'https://esgdata.gfdl.noaa.gov/esg-search'
       distrib: true

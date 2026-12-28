@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import itertools
-import logging
 import re
 from collections.abc import Iterable, Mapping
 from functools import partial
@@ -21,7 +20,6 @@ if TYPE_CHECKING:
 
     from esmvalcore.dataset import Dataset
 
-logger = logging.getLogger(__name__)
 
 Recipe = dict[str, Any]
 Facets = dict[str, Any]
@@ -262,11 +260,13 @@ def _create_ensemble_ranges(
         prefix, suffix = ens[:i], ens[i + 1 :]
         return (prefix, suffix)
 
+    # Elements are converted from ints to ranges one position at a time.
+    ensemble_ranges: list[tuple[Any, ...]] = list(ensembles)
     for i in range(len(ensembles[0])):
         grouped_ensembles = []
-        ensembles = sorted(ensembles, key=partial(order, i))
+        ensemble_ranges = sorted(ensemble_ranges, key=partial(order, i))
         for (prefix, suffix), ibunch in itertools.groupby(
-            ensembles,
+            ensemble_ranges,
             key=partial(grouper, i),
         ):
             bunch = list(ibunch)
@@ -286,9 +286,9 @@ def _create_ensemble_ranges(
                 result.append(item)
             grouped_ensembles.extend(result)
 
-        ensembles = grouped_ensembles
+        ensemble_ranges = grouped_ensembles
 
-    return sorted(ensembles)  # type: ignore
+    return sorted(ensemble_ranges)
 
 
 def _clean_recipe(recipe: Recipe, diagnostics: list[str]) -> Recipe:
