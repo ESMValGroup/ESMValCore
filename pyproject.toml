@@ -65,7 +65,7 @@ dependencies = [
     "requests",
     "rich",
     "scipy>=1.6",
-    "scitools-iris>=3.13",
+    "scitools-iris>=3.16.2",
     "shapely>=2.0.0",
     "stratify>=0.3",
     "xarray",
@@ -224,7 +224,7 @@ fire = "*"
 geopy = "*"
 humanfriendly = "*"
 intake-esgf = ">=2026.9.28"
-iris = ">=3.13"
+iris = ">=3.16.2"
 iris-esmf-regrid = ">=0.11.0"
 iris-grib = ">=0.20.0"
 isodate = ">=0.7.0"

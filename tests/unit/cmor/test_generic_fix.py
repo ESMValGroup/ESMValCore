@@ -301,3 +301,57 @@ def test_fix_coord_long_name(
     generic_fix._fix_coord_long_name(cmor_coord, cube_coord)
 
     assert cube_coord.long_name == expected
+
+
+def _make_2d_latlon_cube(with_bounds: bool = False) -> Cube:
+    """Build a cube with a 2D lat/lon pair, optionally with bounds."""
+    bounds = np.zeros((2, 2, 4)) if with_bounds else None
+    lat = AuxCoord(
+        np.array([[50.0, 51.0], [49.0, 50.0]]),
+        standard_name="latitude",
+        var_name="lat",
+        units="degrees_north",
+        bounds=bounds,
+    )
+    lon = AuxCoord(
+        np.array([[5.0, 6.0], [5.2, 6.2]]),
+        standard_name="longitude",
+        var_name="lon",
+        units="degrees_east",
+        bounds=bounds,
+    )
+    return Cube(
+        np.ones((2, 2)),
+        var_name="ta",
+        aux_coords_and_dims=[(lat, (0, 1)), (lon, (0, 1))],
+    )
+
+
+def test_fix_coord_bounds_2d(generic_fix: GenericFix) -> None:
+    """Guess bounds for a 2D latitude/longitude pair."""
+    cube = _make_2d_latlon_cube()
+    cmor_coord = generic_fix.vardef.coordinates["latitude"]
+
+    generic_fix._fix_coord_bounds(
+        cube,
+        cmor_coord,
+        cube.coord("latitude"),
+    )
+
+    assert cube.coord("latitude").bounds.shape == (2, 2, 4)
+    assert cube.coord("longitude").bounds.shape == (2, 2, 4)
+
+
+def test_fix_coord_bounds_2d_existing_bounds(generic_fix: GenericFix) -> None:
+    """Do not overwrite existing 2D bounds."""
+    cube = _make_2d_latlon_cube(with_bounds=True)
+    cmor_coord = generic_fix.vardef.coordinates["latitude"]
+    original = cube.coord("latitude").bounds.copy()
+
+    generic_fix._fix_coord_bounds(
+        cube,
+        cmor_coord,
+        cube.coord("latitude"),
+    )
+
+    np.testing.assert_array_equal(cube.coord("latitude").bounds, original)
