@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import dask
 import numpy as np
 from cf_units import Unit
+from iris.analysis.cartography import guess_2D_bounds
 from iris.coords import CoordExtent
 from iris.cube import CubeList
 from iris.exceptions import UnitConversionError
@@ -799,20 +800,64 @@ class GenericFix(Fix):
             )
             return
 
-        try:
-            cube_coord.guess_bounds()
-            self._warning_msg(
-                cube,
-                "Added guessed bounds to coordinate {}",
-                cube_coord.var_name,
-            )
-        except ValueError as exc:
-            self._warning_msg(
-                cube,
-                "Cannot guess bounds for coordinate {}: {}",
-                cube.var_name,
-                str(exc),
-            )
+        partner_name = {
+            "latitude": "longitude",
+            "longitude": "latitude",
+            "grid_latitude": "grid_longitude",
+            "grid_longitude": "grid_latitude",
+        }.get(cube_coord.standard_name)
+        partners = (
+            [
+                coord
+                for coord in cube.coords(standard_name=partner_name)
+                if coord.ndim == 2
+            ]
+            if partner_name
+            else []
+        )
+
+        can_guess_2d = (
+            cube_coord.ndim == 2
+            and len(partners) == 1
+            and not partners[0].has_bounds()
+        )
+        if can_guess_2d:
+            partner = partners[0]
+            if cube_coord.standard_name in ("latitude", "grid_latitude"):
+                lat, lon = cube_coord, partner
+            else:
+                lat, lon = partner, cube_coord
+            try:
+                guess_2D_bounds(lon, lat, in_place=True)
+                self._warning_msg(
+                    cube,
+                    "Added guessed 2D bounds to coordinates {} and {}",
+                    lon.var_name,
+                    lat.var_name,
+                )
+            except ValueError as exc:
+                self._warning_msg(
+                    cube,
+                    "Cannot guess 2D bounds for coordinates {} and {}: {}",
+                    lon.var_name,
+                    lat.var_name,
+                    str(exc),
+                )
+        else:
+            try:
+                cube_coord.guess_bounds()
+                self._warning_msg(
+                    cube,
+                    "Added guessed bounds to coordinate {}",
+                    cube_coord.var_name,
+                )
+            except ValueError as exc:
+                self._warning_msg(
+                    cube,
+                    "Cannot guess bounds for coordinate {}: {}",
+                    cube.var_name,
+                    str(exc),
+                )
 
     def _fix_coord_direction(
         self,
