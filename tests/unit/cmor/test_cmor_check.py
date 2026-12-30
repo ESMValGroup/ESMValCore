@@ -13,6 +13,7 @@ import iris.util
 import numpy as np
 import pytest
 from cf_units import Unit
+from loguru import logger
 
 from esmvalcore.cmor.check import (
     CheckLevels,
@@ -20,8 +21,6 @@ from esmvalcore.cmor.check import (
     CMORCheckError,
     _get_cmor_checker,
 )
-
-logger = logging.getLogger(__name__)
 
 
 class VariableInfoMock:
@@ -101,6 +100,10 @@ class CoordinateInfoMock:
 class TestCMORCheck(unittest.TestCase):
     """Test CMORCheck class."""
 
+    @pytest.fixture(autouse=True)
+    def _caplog(self, caplog: pytest.LogCaptureFixture) -> None:
+        self.caplog = caplog
+
     def setUp(self):
         """Prepare tests."""
         self.var_info = VariableInfoMock()
@@ -129,12 +132,16 @@ class TestCMORCheck(unittest.TestCase):
     def test_warning_fail_on_error(self):
         """Test report warning function with fail_on_error."""
         checker = CMORCheck(self.cube, self.var_info, fail_on_error=True)
-        with self.assertLogs(level="WARNING") as cm:
+        with self.caplog.at_level("WARNING"):
             checker.report_warning("New error: {}", "something failed")
             self.assertEqual(
-                cm.output,
+                self.caplog.record_tuples,
                 [
-                    "WARNING:esmvalcore.cmor.check:New error: something failed",
+                    (
+                        "esmvalcore.cmor.check",
+                        logging.WARNING,
+                        "New error: something failed",
+                    ),
                 ],
             )
 
@@ -228,9 +235,9 @@ class TestCMORCheck(unittest.TestCase):
         self._check_fails_in_metadata()
 
     def test_check_bad_long_name(self):
-        """Test check fails for a bad short_name."""
+        """Test check reports debug message for a bad long_name."""
         self.cube.long_name = "bad_name"
-        self._check_fails_in_metadata()
+        self._check_debug_messages_on_metadata()
 
     def test_check_bad_units(self):
         """Test check fails for bad units."""
@@ -354,12 +361,12 @@ class TestCMORCheck(unittest.TestCase):
         self._check_fails_in_metadata()
 
     def test_check_bad_var_long_name_strict_flag(self):
-        """Test check fails for a bad variable long_name.
+        """Test check reports debug message for a bad variable long_name.
 
         With --cmor-check strict.
         """
         self.cube.long_name = "Near-Surface Wind Speed"
-        self._check_fails_in_metadata()
+        self._check_debug_messages_on_metadata(check_level=CheckLevels.STRICT)
 
     def test_check_bad_var_units_strict_flag(self):
         """Test check fails for a bad variable units.
@@ -433,12 +440,14 @@ class TestCMORCheck(unittest.TestCase):
         self._check_warnings_on_metadata(check_level=CheckLevels.RELAXED)
 
     def test_check_bad_var_long_name_relaxed_flag(self):
-        """Test check reports warning for a bad variable long_name.
+        """Test check reports debug message for a bad variable long_name.
 
         With --cmor-check relaxed.
         """
         self.cube.long_name = "Near-Surface Wind Speed"
-        self._check_warnings_on_metadata(check_level=CheckLevels.RELAXED)
+        self._check_debug_messages_on_metadata(
+            check_level=CheckLevels.RELAXED,
+        )
 
     def test_check_bad_var_units_relaxed_flag(self):
         """Test check reports warning for a bad variable units.
@@ -515,12 +524,12 @@ class TestCMORCheck(unittest.TestCase):
         self._check_warnings_on_metadata(check_level=CheckLevels.IGNORE)
 
     def test_check_bad_var_long_name_none_flag(self):
-        """Test check reports warning for a bad variable long_name.
+        """Test check reports debug message for a bad variable long_name.
 
         With --cmor-check ignore.
         """
         self.cube.long_name = "Near-Surface Wind Speed"
-        self._check_warnings_on_metadata(check_level=CheckLevels.IGNORE)
+        self._check_debug_messages_on_metadata(check_level=CheckLevels.IGNORE)
 
     def test_check_bad_var_units_none_flag(self):
         """Test check reports warning for a bad variable unit.
@@ -645,13 +654,15 @@ class TestCMORCheck(unittest.TestCase):
         checker.check_metadata()
         self.assertTrue(checker.has_warnings())
 
-    def _check_debug_messages_on_metadata(self):
-        checker = CMORCheck(
-            self.cube,
-            self.var_info,
-        )
+    def _check_debug_messages_on_metadata(
+        self,
+        check_level: CheckLevels = CheckLevels.DEFAULT,
+    ) -> None:
+        checker = CMORCheck(self.cube, self.var_info, check_level=check_level)
         checker.check_metadata()
         self.assertTrue(checker.has_debug_messages())
+        self.assertFalse(checker.has_warnings())
+        self.assertFalse(checker.has_errors())
 
     def test_non_requested(self):
         """

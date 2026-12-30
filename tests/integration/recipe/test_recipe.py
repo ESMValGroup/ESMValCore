@@ -1650,10 +1650,20 @@ def test_diagnostic_task_provenance(
         )
 
         # Check that diagnostic script tags have been added
-        for key in ("statistics", "domains", "authors"):
+        for key in ("statistics", "domains"):
             assert product.attributes[key] == tuple(
                 TAGS[key][k] for k in record[key]
             )
+
+        # Check that authors are recorded by tag
+        for tag in record["authors"]:
+            author_record = product.provenance.get_record(f"author:{tag}")
+            assert len(author_record) == 1
+            for key, value in TAGS["authors"][tag].items():
+                assert (
+                    author_record[0].get_attribute(f"attribute:{key}").pop()
+                    == value
+                )
 
         # Check that recipe diagnostic tags have been added
         src = yaml.safe_load(recipe_documentation + content)

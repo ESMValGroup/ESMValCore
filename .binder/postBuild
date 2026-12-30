@@ -1,0 +1,19 @@
+#!/bin/bash
+set -e
+pixi install --frozen
+pixi clean cache --yes
+
+# Make the default Jupyter kernel use the pixi environment.
+kernel_dir="${NB_PYTHON_PREFIX}/share/jupyter/kernels/python3"
+mkdir -p "${kernel_dir}"
+cat > "${kernel_dir}/kernel.json" << EOF
+{
+  "argv": [
+    "${NB_PYTHON_PREFIX}/bin/pixi", "run", "--frozen",
+    "--manifest-path", "${PWD}/pyproject.toml",
+    "python", "-m", "ipykernel_launcher", "-f", "{connection_file}"
+  ],
+  "display_name": "Python 3 (ipykernel)",
+  "language": "python"
+}
+EOF

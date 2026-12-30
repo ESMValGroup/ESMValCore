@@ -248,3 +248,23 @@ def test_save_provenance_notimplemented(
         match=r"Writing attributes is only supported for pathlib.Path.*",
     ):
         tracked_file.save_provenance()
+
+
+def test_save_and_restore_provenance_path_with_space(
+    tmp_path: Path,
+    activity: prov.model.ProvActivity,
+) -> None:
+    """Test that paths with spaces are percent-encoded in the provenance."""
+    filename = tmp_path / "dir with space" / "file.txt"
+    filename.parent.mkdir()
+    filename.write_text("")
+    tracked_file = TrackedFile(filename, attributes={})
+    tracked_file.initialize_provenance(activity)
+    tracked_file.save_provenance()
+
+    xml = tracked_file.provenance_file.read_text(encoding="utf-8")
+    assert "/dir%20with%20space/file.txt" in xml
+
+    restored_file = TrackedFile(filename, attributes={})
+    restored_file.restore_provenance()
+    assert restored_file.entity is not None

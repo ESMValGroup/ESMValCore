@@ -1,20 +1,10 @@
 """Fixes for KACE-1-0-G."""
 
-import logging
-
 import numpy as np
 
-from esmvalcore.cmor._fixes.common import ClFixHybridHeightCoord, OceanFixGrid
+from esmvalcore.cmor._fixes.common import OceanFixGrid
 from esmvalcore.cmor._fixes.fix import Fix
 from esmvalcore.cmor.fixes import get_time_bounds
-
-logger = logging.getLogger(__name__)
-
-Cl = ClFixHybridHeightCoord
-
-Cli = ClFixHybridHeightCoord
-
-Clw = ClFixHybridHeightCoord
 
 Tos = OceanFixGrid
 
@@ -42,10 +32,4 @@ class AllVars(Fix):
             bounds = get_time_bounds(time, freq)
             if np.any(bounds != time.bounds):
                 time.bounds = bounds
-        logger.warning(
-            "Using 'area_weighted' regridder scheme in Omon variables "
-            "for dataset %s causes discontinuities in the longitude "
-            "coordinate.",
-            self.extra_facets["dataset"],
-        )
         return cubes
